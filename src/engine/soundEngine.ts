@@ -137,6 +137,66 @@ class SoundEngine {
   }
 
   private startFocusMusic(): void {
+    const playlist = [
+      './audio/music/librarian.mp3',
+      './audio/music/sunlight.mp3',
+      './audio/music/echoes.mp3',
+    ];
+    let trackIdx = this.chordStep % playlist.length;
+    this.chordStep += 1;
+
+    const playTrack = (index: number) => {
+      if (this.audioMode !== 'music') return;
+      const audio = new Audio(playlist[index % playlist.length]);
+      audio.volume = 0.02;
+      this.ambientAudioEl = audio;
+
+      audio.addEventListener('ended', () => {
+        if (this.audioMode === 'music' && this.ambientAudioEl === audio) {
+          playTrack((index + 1) % playlist.length);
+        }
+      });
+
+      audio
+        .play()
+        .then(() => {
+          if (this.ambientAudioEl !== audio || this.audioMode !== 'music') {
+            audio.pause();
+            return;
+          }
+          if (this.ambientFadeTimer !== null) {
+            window.clearInterval(this.ambientFadeTimer);
+          }
+          this.ambientFadeTimer = window.setInterval(() => {
+            if (!this.ambientAudioEl || this.ambientAudioEl !== audio) {
+              if (this.ambientFadeTimer !== null) {
+                window.clearInterval(this.ambientFadeTimer);
+                this.ambientFadeTimer = null;
+              }
+              return;
+            }
+            const nextVol = Math.min(0.45, audio.volume + 0.04);
+            audio.volume = nextVol;
+            if (nextVol >= 0.45 && this.ambientFadeTimer !== null) {
+              window.clearInterval(this.ambientFadeTimer);
+              this.ambientFadeTimer = null;
+            }
+          }, 120);
+        })
+        .catch(() => {
+          if (this.ambientAudioEl === audio) {
+            this.ambientAudioEl = null;
+          }
+          if (this.audioMode === 'music') {
+            this.startProceduralFocusMusicFallback();
+          }
+        });
+    };
+
+    playTrack(trackIdx);
+  }
+
+  private startProceduralFocusMusicFallback(): void {
     const ctx = this.ensureContext(true);
     if (!ctx) return;
 

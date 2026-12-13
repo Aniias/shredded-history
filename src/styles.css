@@ -55,34 +55,55 @@ body[data-theme='light'] {
   max-width: 460px;
   height: 100dvh;
   max-height: 940px;
-  background:
-    radial-gradient(ellipse at 50% 0%, rgba(230, 179, 92, 0.08), transparent 55%),
-    linear-gradient(180deg, #1b1511 0%, #120e0b 100%);
+  background-color: #120e0b;
+  background-image:
+    linear-gradient(180deg, rgba(16, 12, 9, 0.45) 0%, rgba(12, 9, 7, 0.72) 100%),
+    url('/images/menu-dark.jpg');
+  background-size: cover;
+  background-position: center;
   position: relative;
   display: flex;
   flex-direction: column;
   overflow: hidden;
   box-shadow: 0 24px 80px rgba(0, 0, 0, 0.78), 0 0 0 1px rgba(230, 179, 92, 0.16);
-  transition: background 0.25s ease, color 0.25s ease;
+  transition: background-color 0.25s ease, color 0.25s ease;
+}
+
+/* Dynamic Real Top-Down Desk Backgrounds during Gameplay! */
+.phone-shell.has-desk-bg {
+  background-image:
+    linear-gradient(180deg, rgba(12, 9, 7, 0.28) 0%, rgba(12, 9, 7, 0.14) 45%, rgba(12, 9, 7, 0.42) 100%),
+    var(--desk-bg-url);
+  background-size: cover;
+  background-position: center;
 }
 
 /* ==================== LIGHT THEME (SUNLIT ARCHIVIST STUDIO) ==================== */
 .phone-shell[data-theme='light'] {
   --bg-deep: #ede6d8;
   --bg-desk: #f6f1e7;
-  --bg-panel: #ffffff;
-  --bg-card: #faf6ee;
-  --border-subtle: rgba(133, 94, 42, 0.2);
+  --bg-panel: rgba(255, 253, 249, 0.88);
+  --bg-card: rgba(250, 246, 238, 0.9);
+  --border-subtle: rgba(133, 94, 42, 0.22);
   --border-gold: rgba(168, 107, 25, 0.55);
   --gold: #a66919;
   --gold-bright: #8a510c;
   --gold-dim: #7c5624;
   --text-main: #1f1812;
-  --text-muted: #655748;
-  background:
-    radial-gradient(ellipse at 50% 0%, rgba(217, 151, 51, 0.14), transparent 55%),
-    linear-gradient(180deg, #f8f3ea 0%, #efe8db 100%);
+  --text-muted: #5a4d3f;
+  background-color: #f4eee2;
+  background-image:
+    linear-gradient(180deg, rgba(250, 245, 236, 0.42) 0%, rgba(242, 234, 220, 0.62) 100%),
+    url('/images/menu-light.jpg');
+  background-size: cover;
+  background-position: center;
   box-shadow: 0 22px 64px rgba(45, 32, 16, 0.22), 0 0 0 1px rgba(133, 94, 42, 0.22);
+}
+
+.phone-shell[data-theme='light'].has-desk-bg {
+  background-image:
+    linear-gradient(180deg, rgba(255, 252, 246, 0.18) 0%, rgba(255, 252, 246, 0.06) 50%, rgba(255, 252, 246, 0.26) 100%),
+    var(--desk-bg-url);
 }
 
 .phone-shell[data-theme='light'] .top-bar {
@@ -1171,6 +1192,139 @@ body[data-theme='light'] {
   color: rgba(234, 88, 12, 0.85);
   text-align: center;
   padding: 2px;
+}
+
+/* Custom Hand-Crafted PNG Game Icons */
+.g-icon {
+  display: inline-block;
+  object-fit: contain;
+  vertical-align: middle;
+  flex-shrink: 0;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.35));
+}
+
+.g-icon-xs { width: 15px; height: 15px; }
+.g-icon-sm { width: 18px; height: 18px; }
+.g-icon-md { width: 22px; height: 22px; }
+.g-icon-lg { width: 32px; height: 32px; }
+.g-icon-xl { width: 46px; height: 46px; }
+
+.brand-app-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  object-fit: cover;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(230, 179, 92, 0.45);
+}
+
+/* Frosted readability on top of rich desk & menu photos */
+.hero-card,
+.stat-card,
+.feature-card,
+.chapter-block,
+.shop-card,
+.audio-mode-bar,
+.play-header {
+  backdrop-filter: blur(8px);
+}
+
+.play-header {
+  background: rgba(16, 12, 9, 0.72);
+  padding: 6px 10px;
+  border-radius: 13px;
+  border: 1px solid rgba(230, 179, 92, 0.22);
+}
+
+.phone-shell[data-theme='light'] .play-header {
+  background: rgba(255, 252, 245, 0.84);
+}
+
+.restoration-board {
+  background: rgba(22, 16, 12, 0.48);
+  backdrop-filter: blur(2px);
+}
+
+.phone-shell[data-theme='light'] .restoration-board {
+  background: rgba(255, 250, 240, 0.42);
+}
+
+/* ==================== FULL-SCREEN SPLASH SCREEN ==================== */
+.splash-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 200;
+  background-color: #120d09;
+  background-image:
+    linear-gradient(180deg, rgba(12, 9, 6, 0.55) 0%, rgba(12, 9, 6, 0.1) 42%, rgba(12, 9, 6, 0.72) 100%),
+    url('/images/splash.jpg');
+  background-size: cover;
+  background-position: center;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: center;
+  padding: calc(44px + var(--safe-top)) 24px calc(32px + var(--safe-bottom));
+  cursor: pointer;
+  animation: splashFadeIn 0.4s ease;
+}
+
+@keyframes splashFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.splash-hero {
+  text-align: center;
+}
+
+.splash-logo-icon {
+  width: 78px;
+  height: 78px;
+  border-radius: 20px;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.72), 0 0 0 2px rgba(230, 179, 92, 0.6);
+  margin-bottom: 14px;
+}
+
+.splash-title {
+  font-family: var(--font-display);
+  font-size: 30px;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+  color: #ffe2a3;
+  text-shadow: 0 4px 20px rgba(0, 0, 0, 0.85);
+  margin: 0 0 6px;
+}
+
+.splash-tagline {
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: 16px;
+  color: #f3e6cb;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.9);
+  margin: 0;
+}
+
+.splash-footer {
+  width: 100%;
+  max-width: 280px;
+  text-align: center;
+}
+
+.splash-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  padding: 13px 20px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 213, 132, 0.65);
+  background: linear-gradient(135deg, rgba(230, 179, 92, 0.92), rgba(185, 119, 29, 0.95));
+  color: #1a1106;
+  font-family: var(--font-display);
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.65);
 }
 
 .tray-piece img {

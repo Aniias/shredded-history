@@ -36,7 +36,7 @@ export const SHOP_PRODUCTS: ShopProduct[] = [
     priceDisplay: '$5.99',
     badge: 'BEST VALUE',
     type: 'non_consumable',
-    icon: '👑',
+    icon: 'shop-crown',
     accent: '#d97706',
   },
   {
@@ -47,7 +47,7 @@ export const SHOP_PRODUCTS: ShopProduct[] = [
     priceDisplay: '$2.99',
     badge: 'POPULAR',
     type: 'non_consumable',
-    icon: '🛡️',
+    icon: 'shop-shield',
     accent: '#2563eb',
   },
   {
@@ -57,7 +57,7 @@ export const SHOP_PRODUCTS: ShopProduct[] = [
     subtitle: 'Never wait for hearts again — play endlessly',
     priceDisplay: '$4.99',
     type: 'non_consumable',
-    icon: '💖',
+    icon: 'shop-infinite',
     accent: '#e11d48',
   },
   {
@@ -67,7 +67,7 @@ export const SHOP_PRODUCTS: ShopProduct[] = [
     subtitle: 'Snap tricky shredded strips directly into place',
     priceDisplay: '$1.99',
     type: 'consumable',
-    icon: '💡',
+    icon: 'hint',
     accent: '#ca8a04',
   },
   {
@@ -77,7 +77,7 @@ export const SHOP_PRODUCTS: ShopProduct[] = [
     subtitle: 'Restore all 5 hearts immediately',
     priceDisplay: '$0.99',
     type: 'consumable',
-    icon: '❤️',
+    icon: 'heart',
     accent: '#dc2626',
   },
 ];

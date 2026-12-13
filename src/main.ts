@@ -65,6 +65,30 @@ class ShreddedHistoryApp {
   private toastTimer: number | null = null;
   private modalHtml: string | null = null;
   private modalHandlers: Record<string, () => void> = {};
+  private showSplash = true;
+
+  private icon(name: string, size: 'xs' | 'sm' | 'md' | 'lg' | 'xl' = 'sm'): string {
+    return `<img class="g-icon g-icon-${size}" src="./images/icons/${name}.png" alt="" draggable="false" />`;
+  }
+
+  private categoryIconName(cat: DocumentCategory | 'all'): string {
+    switch (cat) {
+      case 'historical':
+        return 'doc-historical';
+      case 'receipt':
+        return 'doc-receipt';
+      case 'shopping-list':
+        return 'doc-shopping';
+      case 'study-notes':
+        return 'doc-study';
+      case 'newspaper':
+        return 'doc-newspaper';
+      case 'modern-letter':
+        return 'doc-modern';
+      default:
+        return 'nav-levels';
+    }
+  }
 
   // 400-level browser filters
   private selectedChapterId = 1;
@@ -141,11 +165,18 @@ class ShreddedHistoryApp {
 
     this.getOrRenderLetterUrl(HISTORICAL_LETTERS[0]);
 
+    this.render();
+  }
+
+  private dismissSplash(): void {
+    if (!this.showSplash) return;
+    this.showSplash = false;
+    soundEngine.playClick();
     if (!this.state.consentAccepted) {
       this.showConsentModal();
+    } else {
+      this.render();
     }
-
-    this.render();
   }
 
   private applyThemeToDocument(): void {
@@ -303,18 +334,18 @@ class ShreddedHistoryApp {
     const { hideSlotNumbers, skipIntactPreview, damages, missingCount } =
       letter.shredConfig;
     const pills: string[] = [];
-    if (skipIntactPreview) pills.push('🕵️ Blind Start (No Preview)');
-    if (hideSlotNumbers) pills.push('Blank Board (No Slot #)');
-    if (damages?.includes('burned')) pills.push('🔥 Burned');
-    if (damages?.includes('water')) pills.push('💧 Water-Damaged');
-    if (damages?.includes('dirty')) pills.push('🟤 Dirty');
-    if (damages?.includes('faded')) pills.push('🌫️ Faded Ink');
+    if (skipIntactPreview) pills.push(`${this.icon('dmg-blind', 'xs')} Blind Start`);
+    if (hideSlotNumbers) pills.push('No Slot #');
+    if (damages?.includes('burned')) pills.push(`${this.icon('dmg-burned', 'xs')} Burned`);
+    if (damages?.includes('water')) pills.push(`${this.icon('dmg-water', 'xs')} Water`);
+    if (damages?.includes('dirty')) pills.push('Dirty');
+    if (damages?.includes('faded')) pills.push('Faded Ink');
     if (missingCount && missingCount > 0) {
-      pills.push(`❓ ${missingCount} Missing ${missingCount === 1 ? 'Piece' : 'Pieces'}`);
+      pills.push(`-${missingCount} Missing`);
     }
     if (pills.length === 0) return '';
     return `<div class="forensic-bar">${pills
-      .map((p) => `<span class="forensic-pill">${p}</span>`)
+      .map((p) => `<span class="forensic-pill" style="display:inline-flex;align-items:center;gap:4px;">${p}</span>`)
       .join('')}</div>`;
   }
 
@@ -582,15 +613,21 @@ class ShreddedHistoryApp {
       ? HISTORICAL_LETTERS[game.letter.levelNumber] ?? null
       : null;
 
-    const starIcons = '★'.repeat(stars) + '☆'.repeat(3 - stars);
+    const starIcons =
+      Array.from({ length: stars })
+        .map(() => this.icon('star', 'lg'))
+        .join(' ') +
+      Array.from({ length: 3 - stars })
+        .map(() => `<span style="opacity:0.25">${this.icon('star', 'lg')}</span>`)
+        .join(' ');
 
     this.openModal(
       `
-      <div class="victory-stars" style="color: var(--gold-bright)">${starIcons}</div>
+      <div class="victory-stars" style="display:flex;justify-content:center;gap:6px;">${starIcons}</div>
       <h2 class="modal-title">Document Restored!</h2>
       <p class="modal-text">
         <strong>${this.esc(game.letter.title)}</strong> (${this.esc(game.letter.year)})<br/>
-        Time: ${elapsedSec}s • Mistakes: ${game.mistakes} • <span style="color:var(--gold-bright)">+${coinsEarned} <span class="coin-badge">G</span></span>
+        Time: ${elapsedSec}s • Mistakes: ${game.mistakes} • <span style="color:var(--gold-bright)">+${coinsEarned} ${this.icon('coin', 'xs')}</span>
       </p>
       <img class="victory-letter-thumb" src="${game.intactDataUrl}" alt="Restored Document" />
       <div class="fact-box">
@@ -633,7 +670,7 @@ class ShreddedHistoryApp {
   private showConsentModal(): void {
     this.openModal(
       `
-      <div style="font-size:32px;margin-bottom:8px;">📜</div>
+      <div style="margin-bottom:8px;">${this.icon('doc-historical', 'xl')}</div>
       <h2 class="modal-title">Welcome to Shredded History</h2>
       <p class="modal-text">
         Relax, focus, and reconstruct 400 shredded documents — from famous historical letters to store receipts, study notes, shopping lists, and vintage newspapers.
@@ -664,7 +701,7 @@ class ShreddedHistoryApp {
 
     this.openModal(
       `
-      <div style="font-size:34px;margin-bottom:6px;">💔</div>
+      <div style="margin-bottom:6px;">${this.icon('broken-heart', 'xl')}</div>
       <h2 class="modal-title">Document Too Damaged!</h2>
       <p class="modal-text">
         You ran out of placement tries on <strong>${this.esc(game.letter.title)}</strong>.
@@ -672,13 +709,13 @@ class ShreddedHistoryApp {
       </p>
       <div class="modal-actions">
         <button class="btn btn-ad btn-full" data-modal-action="watchAd">
-          🎬 Watch Ad — Free Second Chance (+2 Tries)
+          ${this.icon('shop-ad', 'sm')} Watch Ad — Free Second Chance (+2 Tries)
         </button>
         <button class="btn btn-primary btn-full" data-modal-action="buyCoins" ${this.state.coins < 40 ? 'disabled' : ''}>
-          <span class="coin-badge">G</span> Continue with 40 Coins (+2 Tries)
+          ${this.icon('coin', 'sm')} Continue with 40 Coins (+2 Tries)
         </button>
         <button class="btn btn-danger btn-full" data-modal-action="restart">
-          ↻ Restart Level (${this.state.unlimitedLives ? '∞' : '-1 ❤️'})
+          ${this.icon('rotate', 'sm')} Restart Level (${this.state.unlimitedLives ? '∞' : '-1 Heart'})
         </button>
       </div>
       `,
@@ -715,20 +752,20 @@ class ShreddedHistoryApp {
     const countdown = getNextLifeCountdown(this.state);
     this.openModal(
       `
-      <div style="font-size:36px;margin-bottom:6px;">❤️</div>
+      <div style="margin-bottom:6px;">${this.icon('heart', 'xl')}</div>
       <h2 class="modal-title">Out of Hearts</h2>
       <p class="modal-text">
         Hearts regenerate automatically${countdown ? ` (next heart in <strong>${countdown}</strong>)` : ''}, or refill right now!
       </p>
       <div class="modal-actions">
         <button class="btn btn-ad btn-full" data-modal-action="adLife">
-          🎬 Watch Short Ad (+1 Free Heart)
+          ${this.icon('shop-ad', 'sm')} Watch Short Ad (+1 Free Heart)
         </button>
         <button class="btn btn-primary btn-full" data-modal-action="coinLife" ${this.state.coins < 60 ? 'disabled' : ''}>
-          <span class="coin-badge">G</span> Refill 5 Hearts (60 Coins)
+          ${this.icon('coin', 'sm')} Refill 5 Hearts (60 Coins)
         </button>
         <button class="btn btn-secondary btn-full" data-modal-action="goShop">
-          🛍️ Open Archivist Shop
+          ${this.icon('nav-shop', 'sm')} Open Archivist Shop
         </button>
         <button class="btn btn-secondary btn-full" data-modal-action="close">
           Wait for Regen
@@ -766,17 +803,17 @@ class ShreddedHistoryApp {
   private showNeedHintModal(): void {
     this.openModal(
       `
-      <div style="font-size:34px;margin-bottom:6px;">💡</div>
+      <div style="margin-bottom:6px;">${this.icon('hint', 'xl')}</div>
       <h2 class="modal-title">Need an Archivist Hint?</h2>
       <p class="modal-text">
         A hint automatically rotates and snaps one shredded piece into its exact position.
       </p>
       <div class="modal-actions">
         <button class="btn btn-ad btn-full" data-modal-action="adHint">
-          🎬 Watch Ad for +1 Free Hint
+          ${this.icon('shop-ad', 'sm')} Watch Ad for +1 Free Hint
         </button>
         <button class="btn btn-primary btn-full" data-modal-action="coinHint" ${this.state.coins < 30 ? 'disabled' : ''}>
-          <span class="coin-badge">G</span> Buy +1 Hint (30 Coins)
+          ${this.icon('coin', 'sm')} Buy +1 Hint (30 Coins)
         </button>
         <button class="btn btn-secondary btn-full" data-modal-action="close">
           Cancel
@@ -887,7 +924,7 @@ class ShreddedHistoryApp {
         new Promise<boolean>((resolve) => {
           this.openModal(
             `
-            <div style="font-size:36px;margin-bottom:6px;">${p.icon}</div>
+            <div style="margin-bottom:6px;">${this.icon(p.icon, 'xl')}</div>
             <div class="hero-eyebrow">GOOGLE PLAY BILLING</div>
             <h2 class="modal-title">${this.esc(p.title)}</h2>
             <p class="modal-text">
@@ -995,36 +1032,43 @@ class ShreddedHistoryApp {
   private render(): void {
     const nextLife = getNextLifeCountdown(this.state);
     const showNav = this.screen !== 'play';
+    const deskCategory = this.activeGame?.letter.category;
+    const shellClass = deskCategory
+      ? 'phone-shell has-desk-bg'
+      : 'phone-shell';
+    const shellStyle = deskCategory
+      ? `style="--desk-bg-url: url('./images/desks/${deskCategory}.jpg');"`
+      : '';
 
     this.root.innerHTML = `
-      <div class="phone-shell" data-theme="${this.state.theme}">
+      <div class="${shellClass}" data-theme="${this.state.theme}" ${shellStyle}>
         <header class="top-bar">
           ${
             this.screen === 'play'
               ? `<button class="icon-btn" id="btn-back-play" title="Back">←</button>`
               : `<div class="top-brand">
-                   <div class="brand-mark">S</div>
+                   <img class="brand-app-icon" src="./images/app-icon.png" alt="Shredded History" />
                    <div class="top-title">SHREDDED</div>
                  </div>`
           }
           <div class="hud-pills">
             <button class="hud-pill heart" id="hud-hearts" title="Hearts">
-              <span>❤️</span>
+              ${this.icon('heart', 'xs')}
               <span>${this.state.unlimitedLives ? '∞' : `${this.state.lives}/${this.state.maxLives}`}</span>
               ${nextLife ? `<span style="font-size:10px;opacity:0.75">${nextLife}</span>` : ''}
             </button>
             <button class="hud-pill coin" id="hud-coins" title="Gold Coins">
-              <span class="coin-badge">G</span>
+              ${this.icon('coin', 'xs')}
               <span>${this.state.coins}</span>
             </button>
             <button class="icon-btn ${this.state.audioMode !== 'off' ? 'active-toggle' : ''}" id="btn-audio-mode" title="Background Audio: Ambience / Music / Off">
-              ${this.state.audioMode === 'ambience' ? '🌿' : this.state.audioMode === 'music' ? '🎵' : '🔕'}
+              ${this.icon(this.state.audioMode === 'ambience' ? 'ambience' : this.state.audioMode === 'music' ? 'music' : 'audio-off', 'sm')}
             </button>
             <button class="icon-btn" id="btn-toggle-theme" title="Switch Dark / Light Theme">
-              ${this.state.theme === 'dark' ? '☀️' : '🌙'}
+              ${this.icon(this.state.theme === 'dark' ? 'theme-light' : 'theme-dark', 'sm')}
             </button>
             <button class="icon-btn" id="btn-toggle-sound" title="Toggle SFX">
-              ${this.state.soundEnabled ? '🔊' : '🔇'}
+              ${this.icon(this.state.soundEnabled ? 'sfx-on' : 'sfx-off', 'sm')}
             </button>
           </div>
         </header>
@@ -1042,6 +1086,21 @@ class ShreddedHistoryApp {
             ? `<div class="modal-backdrop"><div class="modal-card">${this.modalHtml}</div></div>`
             : ''
         }
+
+        ${
+          this.showSplash
+            ? `<div class="splash-overlay" id="splash-overlay">
+                 <div class="splash-hero">
+                   <img class="splash-logo-icon" src="./images/app-icon.png" alt="Shredded History" />
+                   <h1 class="splash-title">SHREDDED HISTORY</h1>
+                   <p class="splash-tagline">Restore the World’s Lost Papers</p>
+                 </div>
+                 <div class="splash-footer">
+                   <div class="splash-cta">TAP TO ENTER ARCHIVE</div>
+                 </div>
+               </div>`
+            : ''
+        }
       </div>
     `;
 
@@ -1049,11 +1108,11 @@ class ShreddedHistoryApp {
   }
 
   private renderBottomNav(): string {
-    const items: Array<{ id: ScreenId; icon: string; label: string }> = [
-      { id: 'home', icon: '🏛️', label: 'Desk' },
-      { id: 'chapters', icon: '📜', label: '400 Levels' },
-      { id: 'studio', icon: '✂️', label: 'Studio' },
-      { id: 'shop', icon: '🛍️', label: 'Shop' },
+    const items: Array<{ id: ScreenId; iconName: string; label: string }> = [
+      { id: 'home', iconName: 'nav-desk', label: 'Desk' },
+      { id: 'chapters', iconName: 'nav-levels', label: '400 Levels' },
+      { id: 'studio', iconName: 'nav-studio', label: 'Studio' },
+      { id: 'shop', iconName: 'nav-shop', label: 'Shop' },
     ];
     return `
       <nav class="bottom-nav">
@@ -1061,7 +1120,7 @@ class ShreddedHistoryApp {
           .map(
             (item) => `
           <button class="nav-item ${this.screen === item.id ? 'active' : ''}" data-nav="${item.id}">
-            <span class="nav-icon">${item.icon}</span>
+            ${this.icon(item.iconName, 'md')}
             <span>${item.label}</span>
           </button>`
           )
@@ -1126,42 +1185,42 @@ class ShreddedHistoryApp {
           <div class="stat-label">Restored</div>
         </div>
         <div class="stat-card">
-          <div class="stat-val">★ ${this.getTotalStars()}</div>
+          <div class="stat-val" style="display:flex;align-items:center;justify-content:center;gap:4px;">${this.icon('star', 'sm')} ${this.getTotalStars()}</div>
           <div class="stat-label">Archive Stars</div>
         </div>
         <div class="stat-card">
-          <div class="stat-val">💡 ${this.state.hints}</div>
+          <div class="stat-val" style="display:flex;align-items:center;justify-content:center;gap:4px;">${this.icon('hint', 'sm')} ${this.state.hints}</div>
           <div class="stat-label">Hints Ready</div>
         </div>
       </div>
 
       <div class="audio-mode-bar" role="group" aria-label="Background Audio Mode">
         <button class="audio-mode-btn ${this.state.audioMode === 'ambience' ? 'active' : ''}" data-set-audio="ambience">
-          🌿 Ambience
+          ${this.icon('ambience', 'xs')} Ambience
         </button>
         <button class="audio-mode-btn ${this.state.audioMode === 'music' ? 'active' : ''}" data-set-audio="music">
-          🎵 Music
+          ${this.icon('music', 'xs')} Music
         </button>
         <button class="audio-mode-btn ${this.state.audioMode === 'off' ? 'active' : ''}" data-set-audio="off">
-          🔇 Off
+          ${this.icon('audio-off', 'xs')} Off
         </button>
       </div>
 
       <div class="feature-grid">
         <button class="feature-card" data-nav="archive">
-          <div class="feature-icon">🏛️</div>
+          <div class="feature-icon">${this.icon('nav-desk', 'lg')}</div>
           <div class="feature-title">Museum Archive</div>
           <div class="feature-desc">Inspect restored documents & stories</div>
         </button>
         <button class="feature-card" data-nav="studio">
-          <div class="feature-icon">✒️</div>
+          <div class="feature-icon">${this.icon('studio-pen', 'lg')}</div>
           <div class="feature-title">Paper Studio</div>
           <div class="feature-desc">Create & shred letters, receipts or notes</div>
         </button>
       </div>
 
       <div class="policy-footer">
-        Choose <strong>🌿 Ambience</strong> (adapts to every paper!), <strong>🎵 Music</strong>, or <strong>🔇 Off</strong> • Tap <strong>${this.state.theme === 'dark' ? '☀️' : '🌙'}</strong> to switch Light/Dark studio theme.
+        Choose <strong>Ambience</strong> (real world sounds for every paper!), <strong>Music</strong>, or <strong>Off</strong> • Switch Dark & Light theme anytime.
       </div>
     `;
   }
@@ -1199,8 +1258,8 @@ class ShreddedHistoryApp {
           .map((cat) => {
             const info = CATEGORY_LABELS[cat];
             return `
-            <button class="filter-chip ${cat === this.selectedCategory ? 'active' : ''}" data-select-cat="${cat}">
-              ${info.icon} ${info.label}
+            <button class="filter-chip ${cat === this.selectedCategory ? 'active' : ''}" data-select-cat="${cat}" style="display:inline-flex;align-items:center;gap:5px;">
+              ${this.icon(this.categoryIconName(cat), 'xs')} ${info.label}
             </button>`;
           })
           .join('')}
@@ -1227,17 +1286,19 @@ class ShreddedHistoryApp {
                     const prog = getLevelProgress(this.state, letter.id);
                     const catMeta = CATEGORY_LABELS[letter.category];
                     const starsHtml = prog.completed
-                      ? `<span style="color:var(--gold-bright)">${'★'.repeat(prog.stars)}</span><span style="opacity:0.3">${'★'.repeat(3 - prog.stars)}</span>`
+                      ? Array.from({ length: prog.stars })
+                          .map(() => this.icon('star', 'xs'))
+                          .join('')
                       : unlocked
                       ? `<span style="color:var(--gold);font-size:11px;font-weight:700">PLAY →</span>`
-                      : `<span>🔒</span>`;
+                      : this.icon('lock', 'sm');
                     return `
                       <button class="level-row ${unlocked ? 'unlocked' : ''}" data-play-level="${letter.id}" ${unlocked ? '' : 'disabled'}>
                         <div class="level-num">${letter.levelNumber}</div>
                         <div class="level-info">
                           <div class="level-title">${this.esc(letter.title)}</div>
                           <div class="level-author">
-                            <span class="doc-type-tag">${catMeta.icon} ${catMeta.label}</span>
+                            <span class="doc-type-tag">${this.icon(this.categoryIconName(letter.category), 'xs')} ${catMeta.label}</span>
                             <span>${this.describeCut(letter)}</span>
                           </div>
                         </div>
@@ -1263,16 +1324,16 @@ class ShreddedHistoryApp {
     const totalCount = game.pieces.length;
     const allSolved = survivingPieces.every((p) => p.placed);
     const remainingTries = Math.max(0, game.maxMistakes - game.mistakes);
-    const catMeta = CATEGORY_LABELS[game.letter.category];
 
     const headerHtml = `
       <div class="play-header">
         <div class="play-meta">
-          <div class="play-title">
-            ${game.letter.isCustom ? 'Custom Studio' : `Lv.${game.letter.levelNumber}`} • ${catMeta.icon} ${this.esc(game.letter.title)}
+          <div class="play-title" style="display:flex;align-items:center;gap:5px;">
+            ${this.icon(this.categoryIconName(game.letter.category), 'xs')}
+            <span>${game.letter.isCustom ? 'Custom Studio' : `Lv.${game.letter.levelNumber}`} • ${this.esc(game.letter.title)}</span>
           </div>
           <div class="play-subtitle">
-            ${this.esc(game.letter.author)} • ${placedCount}/${survivingPieces.length} found${missingTotal > 0 ? ` • ❓ ${missingTotal} missing` : ''}
+            ${this.esc(game.letter.author)} • ${placedCount}/${survivingPieces.length} found${missingTotal > 0 ? ` • ${missingTotal} missing` : ''}
           </div>
         </div>
         <div class="integrity-bar" title="Remaining placement tries">
@@ -1330,7 +1391,7 @@ class ShreddedHistoryApp {
           ${
             !isFeeding
               ? `<button class="btn btn-primary btn-full" id="btn-feed-shredder">
-                   ✂️ Feed Document Into Shredder
+                   ${this.icon('nav-studio', 'sm')} Feed Document Into Shredder
                  </button>`
               : `<div style="font-size:12px;color:var(--gold);font-weight:600;">Slicing paper fibers into serrated pieces...</div>`
           }
@@ -1393,19 +1454,19 @@ class ShreddedHistoryApp {
         ${
           allowRotation
             ? `<button class="tool-btn ${selectedPiece ? 'highlight' : ''}" id="btn-rotate-selected" ${selectedPiece ? '' : 'disabled'}>
-                 ↻ Rotate 180°
+                 ${this.icon('rotate', 'xs')} Rotate 180°
                </button>`
             : ''
         }
         ${
           !game.letter.shredConfig.skipIntactPreview
             ? `<button class="tool-btn" id="btn-peek">
-                 👁 Peek ${game.freePeeksLeft > 0 ? '(Free)' : '(15 <span class="coin-badge">G</span>)'}
+                 ${this.icon('peek', 'xs')} Peek ${game.freePeeksLeft > 0 ? '(Free)' : `(15 ${this.icon('coin', 'xs')})`}
                </button>`
             : ''
         }
         <button class="tool-btn highlight" id="btn-hint">
-          💡 Hint (${this.state.hints})
+          ${this.icon('hint', 'xs')} Hint (${this.state.hints})
         </button>
       </div>
 
@@ -1450,7 +1511,7 @@ class ShreddedHistoryApp {
       ${
         completedLetters.length === 0
           ? `<div class="chapter-block" style="text-align:center;padding:24px 16px;">
-               <div style="font-size:34px;margin-bottom:8px;">🏛️</div>
+               <div style="margin-bottom:8px;">${this.icon('nav-desk', 'xl')}</div>
                <div style="font-weight:700;margin-bottom:6px;">Your Archive Is Ready</div>
                <div style="font-size:12.5px;color:var(--text-muted);margin-bottom:14px;">Restore your first document to display it in full resolution here.</div>
                <button class="btn btn-primary btn-sm" data-nav="chapters">Browse 400 Levels</button>
@@ -1540,7 +1601,7 @@ class ShreddedHistoryApp {
         </div>
 
         <button class="btn btn-primary btn-full" id="btn-create-and-shred">
-          ✒️ Create Document & Feed Into Shredder
+          ${this.icon('studio-pen', 'sm')} Create Document & Feed Into Shredder
         </button>
       </div>
     `;
@@ -1556,18 +1617,18 @@ class ShreddedHistoryApp {
           Free Rewards (Opt-in Rewarded Ads)
         </div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-          <button class="btn btn-ad btn-sm" id="shop-ad-heart">🎬 +1 Free Heart</button>
-          <button class="btn btn-ad btn-sm" id="shop-ad-hint">🎬 +1 Free Hint</button>
+          <button class="btn btn-ad btn-sm" id="shop-ad-heart">${this.icon('shop-ad', 'xs')} +1 Free Heart</button>
+          <button class="btn btn-ad btn-sm" id="shop-ad-hint">${this.icon('shop-ad', 'xs')} +1 Free Hint</button>
         </div>
       </div>
 
       <div class="chapter-block">
         <div style="font-size:12px;font-weight:700;color:var(--gold);margin-bottom:10px;text-transform:uppercase;letter-spacing:0.08em;">
-          Spend Earned Gold Coins (<span class="coin-badge">G</span> ${this.state.coins})
+          Spend Earned Gold Coins (${this.icon('coin', 'xs')} ${this.state.coins})
         </div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-          <button class="btn btn-secondary btn-sm" id="shop-coin-hint" ${this.state.coins < 30 ? 'disabled' : ''}>💡 +1 Hint (30 <span class="coin-badge">G</span>)</button>
-          <button class="btn btn-secondary btn-sm" id="shop-coin-hearts" ${this.state.coins < 60 ? 'disabled' : ''}>❤️ Full Hearts (60 <span class="coin-badge">G</span>)</button>
+          <button class="btn btn-secondary btn-sm" id="shop-coin-hint" ${this.state.coins < 30 ? 'disabled' : ''}>${this.icon('hint', 'xs')} +1 Hint (30)</button>
+          <button class="btn btn-secondary btn-sm" id="shop-coin-hearts" ${this.state.coins < 60 ? 'disabled' : ''}>${this.icon('heart', 'xs')} Full Hearts (60)</button>
         </div>
       </div>
 
@@ -1582,7 +1643,7 @@ class ShreddedHistoryApp {
         return `
           <div class="shop-card ${p.badge ? 'featured' : ''}">
             ${p.badge ? `<span class="shop-badge">${p.badge}</span>` : ''}
-            <div class="shop-icon">${p.icon}</div>
+            <div class="shop-icon">${this.icon(p.icon, 'lg')}</div>
             <div class="shop-info">
               <div class="shop-title">${this.esc(p.title)}</div>
               <div class="shop-sub">${this.esc(p.subtitle)}</div>
@@ -1612,6 +1673,10 @@ class ShreddedHistoryApp {
   // ==================== EVENT BINDING & DRAG ENGINE ====================
 
   private bindEvents(): void {
+    this.root
+      .querySelector('#splash-overlay')
+      ?.addEventListener('click', () => this.dismissSplash());
+
     this.root
       .querySelector('#btn-back-play')
       ?.addEventListener('click', () => this.navigate('chapters'));
