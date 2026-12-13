@@ -1,0 +1,173 @@
+export type PaperStyle =
+  | 'parchment'
+  | 'victorian'
+  | 'telegram'
+  | 'imperial'
+  | 'notebook'
+  | 'receipt'
+  | 'shopping-list'
+  | 'study-notes'
+  | 'newspaper'
+  | 'modern-letter';
+
+export type DocumentCategory =
+  | 'historical'
+  | 'receipt'
+  | 'shopping-list'
+  | 'study-notes'
+  | 'newspaper'
+  | 'modern-letter';
+
+export type ShredMode = 'strip' | 'rotated-strip' | 'cross-cut';
+
+export type ThemeMode = 'dark' | 'light';
+
+export interface ShredConfig {
+  mode: ShredMode;
+  cols: number;
+  rows: number;
+  allowRotation: boolean;
+  maxMistakes: number;
+  previewSeconds: number;
+}
+
+export interface ReceiptItem {
+  name: string;
+  qty?: string;
+  price: string;
+}
+
+export interface StudyNoteData {
+  subject: string;
+  dateLabel: string;
+  topic: string;
+  highlightedTerms: string[];
+  bullets: string[];
+  formulaBox?: string;
+  marginNote: string;
+}
+
+export interface NewspaperData {
+  masthead: string;
+  editionLine: string;
+  headline: string;
+  subheadline: string;
+  byline: string;
+  leftColumn: string[];
+  rightColumn: string[];
+  caption: string;
+  weatherBox: string;
+}
+
+export interface ShoppingListData {
+  headerNote: string;
+  items: Array<{ text: string; checked: boolean; starred?: boolean }>;
+  footerReminder: string;
+}
+
+export interface HistoricalLetter {
+  id: string;
+  levelNumber: number;
+  chapter: number;
+  chapterTitle: string;
+  category: DocumentCategory;
+  title: string;
+  author: string;
+  recipient: string;
+  year: string;
+  location: string;
+  paperStyle: PaperStyle;
+  sealColor: string;
+  sealInitial: string;
+  stampText?: string;
+  ornament: 'compass' | 'stars' | 'quill' | 'crown' | 'music' | 'leaf' | 'bolt' | 'atom';
+  headerLine: string;
+  salutation: string;
+  paragraphs: string[];
+  closing: string;
+  signature: string;
+  shredConfig: ShredConfig;
+  historicalFact: string;
+  publicDomainNote: string;
+  isCustom?: boolean;
+  /** Optional rich payloads for specialized everyday documents */
+  receiptData?: {
+    storeName: string;
+    storeSubtitle: string;
+    receiptNo: string;
+    cashier: string;
+    items: ReceiptItem[];
+    subtotal: string;
+    tax: string;
+    total: string;
+    paymentMethod: string;
+    footerNote: string;
+  };
+  shoppingData?: ShoppingListData;
+  studyData?: StudyNoteData;
+  newspaperData?: NewspaperData;
+}
+
+export interface ShredPiece {
+  id: string;
+  col: number;
+  row: number;
+  slotIndex: number;
+  dataUrl: string;
+  width: number;
+  height: number;
+  rotation: 0 | 180;
+  placed: boolean;
+  trayTilt: number;
+}
+
+export interface LevelProgress {
+  completed: boolean;
+  stars: 0 | 1 | 2 | 3;
+  bestTimeSec: number | null;
+  bestMistakes: number | null;
+}
+
+export interface PlayerState {
+  lives: number;
+  maxLives: number;
+  lastLifeRegenAt: number;
+  hints: number;
+  coins: number;
+  removeAds: boolean;
+  unlimitedLives: boolean;
+  soundEnabled: boolean;
+  musicEnabled: boolean;
+  hapticsEnabled: boolean;
+  theme: ThemeMode;
+  consentAccepted: boolean;
+  progress: Record<string, LevelProgress>;
+  unlockedCustomStudio: boolean;
+  stats: {
+    lettersRestored: number;
+    totalShredsPlaced: number;
+    perfectRestorations: number;
+  };
+}
+
+export type ScreenId =
+  | 'home'
+  | 'chapters'
+  | 'play'
+  | 'archive'
+  | 'studio'
+  | 'shop';
+
+export type RewardType = 'second_chance' | 'extra_life' | 'free_hint';
+
+export interface ShopProduct {
+  id: string;
+  sku: string;
+  title: string;
+  subtitle: string;
+  priceDisplay: string;
+  badge?: string;
+  type: 'non_consumable' | 'consumable';
+  icon: string;
+  accent: string;
+}

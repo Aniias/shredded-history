@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Shredded History</string>
+    <string name="title_activity_main">Shredded History</string>
+    <string name="package_name">com.shreddedhistory.puzzle</string>
+    <string name="custom_url_scheme">com.shreddedhistory.puzzle</string>
+</resources>
