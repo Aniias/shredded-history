@@ -1190,8 +1190,11 @@ class ShreddedHistoryApp {
           Android builds use Google AdMob (with GDPR/CCPA UMP consent) for optional rewarded ads and limited natural-break interstitials, plus Google Play Billing for optional upgrades.
         </div>
         <div class="fact-label">3. Public Domain Content & Audio</div>
-        <div class="fact-text">
+        <div class="fact-text" style="margin-bottom:8px;">
           All historical letters and environmental ambient field recordings are Public Domain / CC0 works. You may reset all local data anytime via Android App Settings → Clear Storage.
+        </div>
+        <div class="fact-text">
+          Full policy online: <a href="https://aniias.github.io/shredded-history/privacy-policy.html" target="_blank" rel="noopener" style="color:var(--gold-bright);">aniias.github.io/shredded-history</a>
         </div>
       </div>
       <div class="modal-actions">
@@ -2174,9 +2177,23 @@ class ShreddedHistoryApp {
 
     this.root
       .querySelector('#btn-restore-purchases')
-      ?.addEventListener('click', () => {
+      ?.addEventListener('click', async () => {
         soundEngine.playClick();
-        this.showToast('Google Play purchase records synced ✓');
+        const skus = await monetizationService.restorePurchases();
+        if (skus.includes('com.shreddedhistory.remove_ads') || skus.includes('com.shreddedhistory.archivist_bundle')) {
+          this.state.removeAds = true;
+        }
+        if (skus.includes('com.shreddedhistory.unlimited_lives')) {
+          this.state.unlimitedLives = true;
+          this.state.lives = this.state.maxLives;
+        }
+        savePlayerState(this.state);
+        this.showToast(
+          skus.length > 0
+            ? `Restored ${skus.length} Google Play purchase(s) ✓`
+            : 'Google Play purchase records synced ✓'
+        );
+        this.render();
       });
 
     this.root

@@ -4,6 +4,10 @@ import {
   AdmobConsentStatus,
   RewardAdPluginEvents,
 } from '@capacitor-community/admob';
+import {
+  NativePurchases,
+  PURCHASE_TYPE,
+} from '@capgo/native-purchases';
 import { RewardType, ShopProduct } from '../types';
 
 /**
@@ -113,6 +117,27 @@ class MonetizationService {
     } catch (err) {
       console.warn('[Monetization] AdMob init fallback:', err);
     }
+
+    // Fetch live localized prices from Google Play Billing when available
+    try {
+      const { isBillingSupported } = await NativePurchases.isBillingSupported();
+      if (isBillingSupported) {
+        const { products } = await NativePurchases.getProducts({
+          productIdentifiers: SHOP_PRODUCTS.map((p) => p.sku),
+          productType: PURCHASE_TYPE.INAPP,
+        });
+        for (const storeProd of products) {
+          const match = SHOP_PRODUCTS.find(
+            (p) => p.sku === storeProd.identifier
+          );
+          if (match && storeProd.priceString) {
+            match.priceDisplay = storeProd.priceString;
+          }
+        }
+      }
+    } catch (err) {
+      console.warn('[Monetization] Play Billing catalog sync skipped:', err);
+    }
   }
 
   /**
@@ -207,10 +232,8 @@ class MonetizationService {
   }
 
   /**
-   * Google Play Billing purchase hook.
-   * Policy Compliance: On native Android release, never fake a real-money unlock
-   * without Google Play Billing Library v7+ (@capgo/native-purchases or cordova-plugin-purchase).
-   * In Web dev preview, clearly displays a Sandbox Preview modal with no real charge.
+   * Real Google Play Billing purchase flow via @capgo/native-purchases on Android.
+   * In Web dev preview, displays a transparent Sandbox Preview dialog (no real charge).
    */
   public async purchaseProduct(
     product: ShopProduct,
@@ -218,27 +241,51 @@ class MonetizationService {
   ): Promise<{ ok: boolean; message?: string }> {
     const isNative = Capacitor.isNativePlatform();
     if (isNative) {
-      // Production hook: integrate real Google Play Billing plugin here before publishing paid SKUs
-      const playBridge = (
-        window as unknown as {
-          GooglePlayBilling?: { purchase: (sku: string) => Promise<boolean> };
+      try {
+        const { isBillingSupported } = await NativePurchases.isBillingSupported();
+        if (!isBillingSupported) {
+          return {
+            ok: false,
+            message: 'Google Play Billing is unavailable on this device.',
+          };
         }
-      ).GooglePlayBilling;
-
-      if (playBridge && typeof playBridge.purchase === 'function') {
-        const success = await playBridge.purchase(product.sku);
-        return { ok: success };
+        const tx = await NativePurchases.purchaseProduct({
+          productIdentifier: product.sku,
+          productType: PURCHASE_TYPE.INAPP,
+        });
+        return { ok: Boolean(tx && tx.transactionId) };
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Purchase cancelled.';
+        return { ok: false, message: msg };
       }
-
-      return {
-        ok: false,
-        message:
-          'Google Play Billing is not yet linked for this build. Use Gold Coins or Rewarded Ads!',
-      };
     }
 
     const confirmed = await confirmDialog(product, true);
     return { ok: confirmed };
+  }
+
+  /** Restores previously purchased non-consumable entitlements from Google Play */
+  public async restorePurchases(): Promise<string[]> {
+    if (!Capacitor.isNativePlatform()) {
+      return [];
+    }
+    try {
+      const { customerInfo } = await NativePurchases.restorePurchases();
+      const info = customerInfo as unknown as {
+        allPurchasedProductIdentifiers?: string[];
+        nonSubscriptionTransactions?: Array<{ productIdentifier?: string }>;
+      };
+      const restored = new Set<string>(
+        info?.allPurchasedProductIdentifiers ?? []
+      );
+      for (const tx of info?.nonSubscriptionTransactions ?? []) {
+        if (tx.productIdentifier) restored.add(tx.productIdentifier);
+      }
+      return Array.from(restored);
+    } catch (err) {
+      console.warn('[Monetization] Restore failed:', err);
+      return [];
+    }
   }
 }
 
