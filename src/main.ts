@@ -447,10 +447,12 @@ class ShreddedHistoryApp {
   }
 
   /**
-   * Levels 1-6 are unlocked immediately so players can experience all 6 realistic
-   * paper substrates right away; Levels 7-400 unlock progressively step by step.
+   * In local DEV preview (`npm run dev`), all 400 levels are unlocked for instant QA testing.
+   * In production Google Play builds (`npm run build`), Levels 1–6 start unlocked to showcase
+   * all 6 paper types and Levels 7–400 unlock progressively.
    */
   private isLevelUnlocked(levelNumber: number): boolean {
+    if (import.meta.env.DEV) return true;
     if (levelNumber <= 6) return true;
     const prevLetter = HISTORICAL_LETTERS[levelNumber - 2];
     if (!prevLetter) return true;
@@ -1514,7 +1516,14 @@ class ShreddedHistoryApp {
 
     return `
       <h2 class="section-heading">400 Progressive Levels</h2>
-      <p class="section-sub">20 chapters scaling from 4 vertical strips up to 24-piece cross-cut confetti grids.</p>
+      <p class="section-sub">
+        20 chapters scaling from 4 strips up to 24-piece blind damaged grids.${import.meta.env.DEV ? ' <strong style="color:var(--gold-bright)">(DEV Preview: All 400 Unlocked)</strong>' : ''}
+      </p>
+
+      <div style="display:flex;gap:8px;margin-bottom:10px;">
+        <input class="form-input" id="jump-level-input" type="number" min="1" max="400" placeholder="Jump to level (1–400)..." style="padding:8px 12px;font-size:12.5px;" />
+        <button class="btn btn-primary btn-sm" id="btn-jump-level" style="flex-shrink:0;">Go →</button>
+      </div>
 
       <div class="filter-strip" id="chapter-strip">
         ${CHAPTERS.map(
@@ -2012,6 +2021,22 @@ class ShreddedHistoryApp {
         }
         soundEngine.playClick();
         this.startLetter(this.getNextCampaignLetter(), false);
+      });
+
+    this.root
+      .querySelector('#btn-jump-level')
+      ?.addEventListener('click', () => {
+        const inp = this.root.querySelector<HTMLInputElement>('#jump-level-input');
+        const num = Math.max(1, Math.min(400, Number(inp?.value || 1)));
+        const target = HISTORICAL_LETTERS[num - 1];
+        if (!target) return;
+        if (!this.isLevelUnlocked(num)) {
+          this.showToast(`Complete earlier levels to unlock Lv.${num}`);
+          return;
+        }
+        this.selectedChapterId = target.chapter;
+        soundEngine.playClick();
+        this.startLetter(target, false);
       });
 
     // 400-level chapter & category filter chips
