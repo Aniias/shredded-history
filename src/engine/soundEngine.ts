@@ -22,6 +22,25 @@ class SoundEngine {
   private ambientAudioEl: HTMLAudioElement | null = null;
   private ambientFadeTimer: number | null = null;
   private chordStep = 0;
+  public currentTrackTitle = 'The Librarian';
+
+  public static readonly MUSIC_PLAYLIST = [
+    { url: './audio/music/librarian.mp3', title: 'The Librarian' },
+    { url: './audio/music/dust-and-parchment.mp3', title: 'Dust & Parchment' },
+    { url: './audio/music/sunlight.mp3', title: 'Sunlight (Spring)' },
+    { url: './audio/music/raindrops.mp3', title: 'Sunlight Through the Raindrops' },
+    { url: './audio/music/echoes.mp3', title: 'Fading Echoes of the Past' },
+  ];
+
+  public nextMusicTrack(): string {
+    if (this.audioMode !== 'music') {
+      this.setBackgroundAudioMode('music', this.currentScene);
+      return this.currentTrackTitle;
+    }
+    this.stopBackgroundNodes();
+    this.startFocusMusic();
+    return this.currentTrackTitle;
+  }
 
   private ensureContext(force = false): AudioContext | null {
     if (!force && !this.soundEnabled) return null;
@@ -137,18 +156,16 @@ class SoundEngine {
   }
 
   private startFocusMusic(): void {
-    const playlist = [
-      './audio/music/librarian.mp3',
-      './audio/music/sunlight.mp3',
-      './audio/music/echoes.mp3',
-    ];
-    let trackIdx = this.chordStep % playlist.length;
+    const playlist = SoundEngine.MUSIC_PLAYLIST;
+    const startIdx = this.chordStep % playlist.length;
     this.chordStep += 1;
 
     const playTrack = (index: number) => {
       if (this.audioMode !== 'music') return;
-      const audio = new Audio(playlist[index % playlist.length]);
-      audio.volume = 0.02;
+      const track = playlist[index % playlist.length];
+      this.currentTrackTitle = track.title;
+      const audio = new Audio(track.url);
+      audio.volume = 0.08;
       this.ambientAudioEl = audio;
 
       audio.addEventListener('ended', () => {
@@ -175,13 +192,13 @@ class SoundEngine {
               }
               return;
             }
-            const nextVol = Math.min(0.45, audio.volume + 0.04);
+            const nextVol = Math.min(0.68, audio.volume + 0.06);
             audio.volume = nextVol;
-            if (nextVol >= 0.45 && this.ambientFadeTimer !== null) {
+            if (nextVol >= 0.68 && this.ambientFadeTimer !== null) {
               window.clearInterval(this.ambientFadeTimer);
               this.ambientFadeTimer = null;
             }
-          }, 120);
+          }, 100);
         })
         .catch(() => {
           if (this.ambientAudioEl === audio) {
@@ -193,7 +210,7 @@ class SoundEngine {
         });
     };
 
-    playTrack(trackIdx);
+    playTrack(startIdx);
   }
 
   private startProceduralFocusMusicFallback(): void {
@@ -271,11 +288,11 @@ class SoundEngine {
   private startEnvironmentAmbience(scene: DocumentCategory): void {
     const trackUrl = `./audio/ambience/${scene}.ogg`;
     const targetVolume =
-      scene === 'receipt' || scene === 'shopping-list' ? 0.42 : 0.48;
+      scene === 'receipt' || scene === 'shopping-list' ? 0.65 : 0.72;
 
     const audio = new Audio(trackUrl);
     audio.loop = true;
-    audio.volume = 0.02;
+    audio.volume = 0.08;
     this.ambientAudioEl = audio;
 
     audio
@@ -285,7 +302,7 @@ class SoundEngine {
           audio.pause();
           return;
         }
-        // Smooth gentle fade-in over ~1.4 seconds
+        // Smooth gentle fade-in over ~1.0 second
         this.ambientFadeTimer = window.setInterval(() => {
           if (!this.ambientAudioEl || this.ambientAudioEl !== audio) {
             if (this.ambientFadeTimer !== null) {
@@ -294,13 +311,13 @@ class SoundEngine {
             }
             return;
           }
-          const nextVol = Math.min(targetVolume, audio.volume + 0.04);
+          const nextVol = Math.min(targetVolume, audio.volume + 0.06);
           audio.volume = nextVol;
           if (nextVol >= targetVolume && this.ambientFadeTimer !== null) {
             window.clearInterval(this.ambientFadeTimer);
             this.ambientFadeTimer = null;
           }
-        }, 120);
+        }, 100);
       })
       .catch(() => {
         if (this.ambientAudioEl === audio) {

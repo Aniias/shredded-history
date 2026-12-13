@@ -15,7 +15,7 @@ export function createDefaultState(): PlayerState {
     removeAds: false,
     unlimitedLives: false,
     soundEnabled: true,
-    audioMode: 'off',
+    audioMode: 'music',
     hapticsEnabled: true,
     theme: 'dark',
     consentAccepted: false,

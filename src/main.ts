@@ -172,6 +172,12 @@ class ShreddedHistoryApp {
     if (!this.showSplash) return;
     this.showSplash = false;
     soundEngine.playClick();
+    if (this.state.audioMode !== 'off') {
+      soundEngine.setBackgroundAudioMode(
+        this.state.audioMode,
+        this.activeGame?.letter.category ?? 'historical'
+      );
+    }
     if (!this.state.consentAccepted) {
       this.showConsentModal();
     } else {
@@ -1206,6 +1212,21 @@ class ShreddedHistoryApp {
         </button>
       </div>
 
+      ${
+        this.state.audioMode === 'music'
+          ? `<div class="policy-footer" style="margin-top:-6px;margin-bottom:12px;padding:8px 12px;display:flex;align-items:center;justify-content:space-between;gap:8px;">
+               <span style="text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
+                 ${this.icon('music', 'xs')} Playing: <strong>${this.esc(soundEngine.currentTrackTitle)}</strong>
+               </span>
+               <button class="btn btn-secondary btn-sm" id="btn-next-track" style="padding:5px 10px;font-size:11px;flex-shrink:0;">Next Track ⏭</button>
+             </div>`
+          : this.state.audioMode === 'ambience'
+          ? `<div class="policy-footer" style="margin-top:-6px;margin-bottom:12px;padding:8px 12px;">
+               ${this.icon('ambience', 'xs')} Live Environment Sound active — automatically changes per paper type!
+             </div>`
+          : ''
+      }
+
       <div class="feature-grid">
         <button class="feature-card" data-nav="archive">
           <div class="feature-icon">${this.icon('nav-desk', 'lg')}</div>
@@ -1700,6 +1721,14 @@ class ShreddedHistoryApp {
           const mode = btn.dataset.setAudio as BackgroundAudioMode;
           if (mode) this.setAudioMode(mode);
         });
+      });
+
+    this.root
+      .querySelector('#btn-next-track')
+      ?.addEventListener('click', () => {
+        const title = soundEngine.nextMusicTrack();
+        this.showToast(`Now Playing: ${title}`, 1800);
+        this.render();
       });
 
     this.root
