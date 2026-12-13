@@ -191,16 +191,54 @@ class MonetizationService {
   }
 
   /**
+   * Re-opens Google UMP GDPR/CCPA privacy options form on Android
+   * (mandatory Google Play / AdMob requirement for EEA/UK users).
+   */
+  public async openPrivacyConsentForm(): Promise<void> {
+    if (!Capacitor.isNativePlatform()) return;
+    try {
+      const info = await AdMob.requestConsentInfo();
+      if (info.isConsentFormAvailable) {
+        await AdMob.showConsentForm();
+      }
+    } catch (err) {
+      console.warn('[Monetization] Privacy form unavailable:', err);
+    }
+  }
+
+  /**
    * Google Play Billing purchase hook.
-   * On Android release, connect to Google Play Billing Library v7+ via
-   * @capgo/native-purchases or cordova-plugin-purchase using product.sku.
+   * Policy Compliance: On native Android release, never fake a real-money unlock
+   * without Google Play Billing Library v7+ (@capgo/native-purchases or cordova-plugin-purchase).
+   * In Web dev preview, clearly displays a Sandbox Preview modal with no real charge.
    */
   public async purchaseProduct(
     product: ShopProduct,
-    confirmDialog: (product: ShopProduct) => Promise<boolean>
-  ): Promise<boolean> {
-    // Interactive confirmation dialog (simulates Google Play Billing sheet in web/debug)
-    return confirmDialog(product);
+    confirmDialog: (product: ShopProduct, isSandbox: boolean) => Promise<boolean>
+  ): Promise<{ ok: boolean; message?: string }> {
+    const isNative = Capacitor.isNativePlatform();
+    if (isNative) {
+      // Production hook: integrate real Google Play Billing plugin here before publishing paid SKUs
+      const playBridge = (
+        window as unknown as {
+          GooglePlayBilling?: { purchase: (sku: string) => Promise<boolean> };
+        }
+      ).GooglePlayBilling;
+
+      if (playBridge && typeof playBridge.purchase === 'function') {
+        const success = await playBridge.purchase(product.sku);
+        return { ok: success };
+      }
+
+      return {
+        ok: false,
+        message:
+          'Google Play Billing is not yet linked for this build. Use Gold Coins or Rewarded Ads!',
+      };
+    }
+
+    const confirmed = await confirmDialog(product, true);
+    return { ok: confirmed };
   }
 }
 

@@ -1110,14 +1110,14 @@ class ShreddedHistoryApp {
   }
 
   private async handleShopPurchase(product: ShopProduct): Promise<void> {
-    const confirmed = await monetizationService.purchaseProduct(
+    const result = await monetizationService.purchaseProduct(
       product,
-      (p) =>
+      (p, isSandbox) =>
         new Promise<boolean>((resolve) => {
           this.openModal(
             `
             <div style="margin-bottom:6px;">${this.icon(p.icon, 'xl')}</div>
-            <div class="hero-eyebrow">GOOGLE PLAY BILLING</div>
+            <div class="hero-eyebrow">${isSandbox ? 'SANDBOX PREVIEW • NO REAL CHARGE' : 'GOOGLE PLAY BILLING'}</div>
             <h2 class="modal-title">${this.esc(p.title)}</h2>
             <p class="modal-text">
               ${this.esc(p.subtitle)}<br/><br/>
@@ -1125,7 +1125,7 @@ class ShreddedHistoryApp {
               <span style="font-size:11px;opacity:0.75">SKU: ${this.esc(p.sku)}</span>
             </p>
             <div class="modal-actions">
-              <button class="btn btn-primary btn-full" data-modal-action="confirm">Confirm Purchase (${this.esc(p.priceDisplay)})</button>
+              <button class="btn btn-primary btn-full" data-modal-action="confirm">${isSandbox ? `Test Unlock (${this.esc(p.priceDisplay)})` : `Confirm Purchase (${this.esc(p.priceDisplay)})`}</button>
               <button class="btn btn-secondary btn-full" data-modal-action="cancel">Cancel</button>
             </div>
             `,
@@ -1143,7 +1143,10 @@ class ShreddedHistoryApp {
         })
     );
 
-    if (!confirmed) return;
+    if (!result.ok) {
+      if (result.message) this.showToast(result.message, 2800);
+      return;
+    }
 
     switch (product.id) {
       case 'archivist_bundle':
@@ -1170,6 +1173,41 @@ class ShreddedHistoryApp {
     savePlayerState(this.state);
     this.showToast(`Unlocked: ${product.title}!`);
     this.render();
+  }
+
+  private showPrivacyPolicyModal(): void {
+    this.openModal(
+      `
+      <div style="margin-bottom:6px;">${this.icon('shop-shield', 'xl')}</div>
+      <h2 class="modal-title">Privacy Policy & Legal</h2>
+      <div class="fact-box" style="max-height:240px;overflow-y:auto;">
+        <div class="fact-label">1. Local Data Only</div>
+        <div class="fact-text" style="margin-bottom:8px;">
+          Game progress, saved levels, stars, coins, custom studio letters, and preferences are stored strictly on your device. We never collect or sell personal files.
+        </div>
+        <div class="fact-label">2. Ads & Google Play Billing</div>
+        <div class="fact-text" style="margin-bottom:8px;">
+          Android builds use Google AdMob (with GDPR/CCPA UMP consent) for optional rewarded ads and limited natural-break interstitials, plus Google Play Billing for optional upgrades.
+        </div>
+        <div class="fact-label">3. Public Domain Content & Audio</div>
+        <div class="fact-text">
+          All historical letters and environmental ambient field recordings are Public Domain / CC0 works. You may reset all local data anytime via Android App Settings → Clear Storage.
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button class="btn btn-primary btn-full" data-modal-action="ump">Manage Ad Consent (GDPR/UMP)</button>
+        <button class="btn btn-secondary btn-full" data-modal-action="close">Close</button>
+      </div>
+      `,
+      {
+        ump: async () => {
+          await monetizationService.openPrivacyConsentForm();
+          this.showToast('Ad privacy preferences updated ✓');
+          this.closeModal();
+        },
+        close: () => this.closeModal(),
+      }
+    );
   }
 
   private openArchiveViewer(letter: HistoricalLetter): void {
@@ -2145,7 +2183,7 @@ class ShreddedHistoryApp {
       .querySelector('#btn-privacy-settings')
       ?.addEventListener('click', () => {
         soundEngine.playClick();
-        this.showConsentModal();
+        this.showPrivacyPolicyModal();
       });
 
     this.root
