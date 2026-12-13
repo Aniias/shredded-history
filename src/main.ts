@@ -69,6 +69,10 @@ class ShreddedHistoryApp {
   private modalHtml: string | null = null;
   private modalHandlers: Record<string, () => void> = {};
   private showSplash = true;
+  private boardZoomed = false;
+  private showAllPiecesGrid = false;
+  private loupePieceId: string | null = null;
+  private loupeZoom = 1.6;
 
   private icon(name: string, size: 'xs' | 'sm' | 'md' | 'lg' | 'xl' = 'sm'): string {
     return `<img class="g-icon g-icon-${size}" src="./images/icons/${name}.png" alt="" draggable="false" />`;
@@ -442,6 +446,9 @@ class ShreddedHistoryApp {
     this.screen = screen;
     if (screen !== 'play') {
       this.activeGame = null;
+      this.boardZoomed = false;
+      this.showAllPiecesGrid = false;
+      this.loupePieceId = null;
     }
     this.render();
   }
@@ -578,6 +585,9 @@ class ShreddedHistoryApp {
       secondChanceUsed: false,
     };
 
+    this.boardZoomed = false;
+    this.showAllPiecesGrid = false;
+    this.loupePieceId = null;
     this.persistActiveSession();
     soundEngine.setAmbienceScene(letter.category);
     this.screen = 'play';
@@ -1317,6 +1327,18 @@ class ShreddedHistoryApp {
         ${showNav ? this.renderBottomNav() : ''}
 
         ${
+          this.showAllPiecesGrid && this.activeGame?.phase === 'reconstruct'
+            ? this.renderAllPiecesOverlay()
+            : ''
+        }
+
+        ${
+          this.loupePieceId && this.activeGame?.phase === 'reconstruct'
+            ? this.renderLoupeOverlay()
+            : ''
+        }
+
+        ${
           this.modalHtml
             ? `<div class="modal-backdrop"><div class="modal-card">${this.modalHtml}</div></div>`
             : ''
@@ -1688,7 +1710,10 @@ class ShreddedHistoryApp {
     return `
       ${headerHtml}
 
-      <div class="board-wrap">
+      <div class="board-wrap ${this.boardZoomed ? 'zoomed' : ''}">
+        <button class="board-zoom-fab" id="btn-board-zoom" title="Zoom Restoration Board">
+          ${this.icon('peek', 'xs')} ${this.boardZoomed ? '1× Fit' : 'Zoom Board'}
+        </button>
         <div
           class="restoration-board"
           id="restoration-board"
@@ -1732,17 +1757,20 @@ class ShreddedHistoryApp {
       </div>
 
       <div class="play-toolbar">
+        <button class="tool-btn ${selectedPiece ? '' : ''}" id="btn-loupe-selected" ${selectedPiece ? '' : 'disabled'} title="Zoom in & read selected piece">
+          ${this.icon('peek', 'xs')} Zoom
+        </button>
         ${
           allowRotation
             ? `<button class="tool-btn ${selectedPiece ? 'highlight' : ''}" id="btn-rotate-selected" ${selectedPiece ? '' : 'disabled'}>
-                 ${this.icon('rotate', 'xs')} Rotate 180°
+                 ${this.icon('rotate', 'xs')} 180°
                </button>`
             : ''
         }
         ${
           !game.letter.shredConfig.skipIntactPreview
             ? `<button class="tool-btn" id="btn-peek">
-                 ${this.icon('peek', 'xs')} Peek ${game.freePeeksLeft > 0 ? '(Free)' : `(15 ${this.icon('coin', 'xs')})`}
+                 👁 Peek ${game.freePeeksLeft > 0 ? '' : '(15)'}
                </button>`
             : ''
         }
@@ -1754,7 +1782,9 @@ class ShreddedHistoryApp {
       <div class="tray-container">
         <div class="tray-header">
           <span>Shredded Pieces (${unplacedPieces.length} left)</span>
-          <span>${allowRotation ? 'Drag or tap • Tap ↻ to flip' : 'Drag onto board or tap slot'}</span>
+          <button class="tray-action-link" id="btn-open-all-pieces">
+            ⊞ View All (${unplacedPieces.length})
+          </button>
         </div>
         <div class="shred-tray" id="shred-tray">
           ${unplacedPieces
@@ -1776,6 +1806,106 @@ class ShreddedHistoryApp {
               `;
             })
             .join('')}
+        </div>
+      </div>
+    `;
+  }
+
+  private renderAllPiecesOverlay(): string {
+    const game = this.activeGame;
+    if (!game) return '';
+    const unplaced = game.pieces.filter((p) => !p.placed && !p.isMissing);
+    const allowRotation = game.letter.shredConfig.allowRotation;
+
+    return `
+      <div class="all-pieces-overlay">
+        <div class="all-pieces-header">
+          <div>
+            <div class="play-title">All Remaining Pieces (${unplaced.length})</div>
+            <div class="play-subtitle">Tap a piece to select • Tap 🔍 to zoom & read text</div>
+          </div>
+          <button class="btn btn-secondary btn-sm" id="btn-close-all-pieces">Done ✕</button>
+        </div>
+        <div class="all-pieces-grid">
+          ${unplaced
+            .map((p) => {
+              const isSelected = p.id === game.selectedPieceId;
+              return `
+                <div class="grid-piece-card ${isSelected ? 'selected' : ''} ${p.rotation === 180 ? 'rotated' : ''}" data-grid-select="${p.id}">
+                  <div class="grid-piece-tools">
+                    <button class="mini-circle-btn" data-grid-zoom="${p.id}" title="Zoom & Read">
+                      ${this.icon('peek', 'xs')}
+                    </button>
+                    ${
+                      allowRotation
+                        ? `<button class="mini-circle-btn" data-grid-rotate="${p.id}" title="Rotate 180°">
+                             ${this.icon('rotate', 'xs')}
+                           </button>`
+                        : ''
+                    }
+                  </div>
+                  <img src="${p.dataUrl}" alt="Shredded fragment" draggable="false" />
+                </div>
+              `;
+            })
+            .join('')}
+        </div>
+      </div>
+    `;
+  }
+
+  private renderLoupeOverlay(): string {
+    const game = this.activeGame;
+    if (!game || !this.loupePieceId) return '';
+    const unplaced = game.pieces.filter((p) => !p.placed && !p.isMissing);
+    const idx = unplaced.findIndex((p) => p.id === this.loupePieceId);
+    const piece = idx >= 0 ? unplaced[idx] : unplaced[0];
+    if (!piece) return '';
+
+    const allowRotation = game.letter.shredConfig.allowRotation;
+    const basePx = Math.min(220, Math.max(135, piece.width * 0.72));
+    const displayW = Math.round(basePx * this.loupeZoom);
+
+    return `
+      <div class="modal-backdrop">
+        <div class="modal-card" style="max-width:410px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;">
+            <span class="hero-eyebrow" style="margin:0;">HD LOUPE • PIECE ${idx + 1}/${unplaced.length}</span>
+            <button class="icon-btn" id="btn-close-loupe" style="width:28px;height:28px;font-size:13px;">✕</button>
+          </div>
+          <p class="modal-text" style="margin-bottom:6px;font-size:12px;">
+            Scroll inside the magnifier to inspect ink lines, borders & words clearly.
+          </p>
+
+          <div class="loupe-viewport">
+            <img
+              class="loupe-img"
+              src="${piece.dataUrl}"
+              alt="Zoomed fragment"
+              style="width:${displayW}px; transform: rotate(${piece.rotation}deg);"
+            />
+          </div>
+
+          <div class="loupe-controls">
+            <button class="btn btn-secondary btn-sm" id="btn-loupe-prev" ${unplaced.length <= 1 ? 'disabled' : ''}>◀ Prev</button>
+            <button class="btn btn-secondary btn-sm" id="btn-loupe-out">−</button>
+            <span style="font-size:12px;font-weight:700;min-width:42px;">${Math.round(this.loupeZoom * 100)}%</span>
+            <button class="btn btn-secondary btn-sm" id="btn-loupe-in">+</button>
+            <button class="btn btn-secondary btn-sm" id="btn-loupe-next" ${unplaced.length <= 1 ? 'disabled' : ''}>Next ▶</button>
+          </div>
+
+          <div class="modal-actions">
+            ${
+              allowRotation
+                ? `<button class="btn btn-secondary btn-full btn-sm" id="btn-loupe-rotate">
+                     ${this.icon('rotate', 'xs')} Rotate Piece 180°
+                   </button>`
+                : ''
+            }
+            <button class="btn btn-primary btn-full" id="btn-loupe-pick">
+              Select & Place on Board
+            </button>
+          </div>
         </div>
       </div>
     `;
@@ -2095,6 +2225,140 @@ class ShreddedHistoryApp {
     this.root
       .querySelector('#btn-feed-shredder')
       ?.addEventListener('click', () => this.triggerShredding());
+
+    this.root
+      .querySelector('#btn-board-zoom')
+      ?.addEventListener('click', () => {
+        soundEngine.playClick();
+        this.boardZoomed = !this.boardZoomed;
+        this.render();
+      });
+
+    this.root
+      .querySelector('#btn-loupe-selected')
+      ?.addEventListener('click', () => {
+        if (!this.activeGame?.selectedPieceId) return;
+        soundEngine.playClick();
+        this.loupePieceId = this.activeGame.selectedPieceId;
+        this.loupeZoom = 1.6;
+        this.render();
+      });
+
+    this.root
+      .querySelector('#btn-open-all-pieces')
+      ?.addEventListener('click', () => {
+        soundEngine.playClick();
+        this.showAllPiecesGrid = true;
+        this.render();
+      });
+
+    this.root
+      .querySelector('#btn-close-all-pieces')
+      ?.addEventListener('click', () => {
+        soundEngine.playClick();
+        this.showAllPiecesGrid = false;
+        this.render();
+      });
+
+    this.root
+      .querySelectorAll<HTMLElement>('[data-grid-select]')
+      .forEach((card) => {
+        card.addEventListener('click', () => {
+          const pid = card.dataset.gridSelect;
+          if (!pid || !this.activeGame) return;
+          soundEngine.playPickup();
+          this.activeGame.selectedPieceId = pid;
+          this.showAllPiecesGrid = false;
+          this.render();
+        });
+      });
+
+    this.root
+      .querySelectorAll<HTMLElement>('[data-grid-zoom]')
+      .forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const pid = btn.dataset.gridZoom;
+          if (!pid) return;
+          soundEngine.playClick();
+          this.loupePieceId = pid;
+          this.loupeZoom = 1.6;
+          this.render();
+        });
+      });
+
+    this.root
+      .querySelectorAll<HTMLElement>('[data-grid-rotate]')
+      .forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const pid = btn.dataset.gridRotate;
+          if (pid) this.rotatePiece(pid);
+        });
+      });
+
+    // HD Loupe Zoom modal bindings
+    this.root
+      .querySelector('#btn-close-loupe')
+      ?.addEventListener('click', () => {
+        soundEngine.playClick();
+        this.loupePieceId = null;
+        this.render();
+      });
+
+    this.root
+      .querySelector('#btn-loupe-in')
+      ?.addEventListener('click', () => {
+        soundEngine.playClick();
+        this.loupeZoom = Math.min(3.2, Number((this.loupeZoom + 0.45).toFixed(2)));
+        this.render();
+      });
+
+    this.root
+      .querySelector('#btn-loupe-out')
+      ?.addEventListener('click', () => {
+        soundEngine.playClick();
+        this.loupeZoom = Math.max(0.9, Number((this.loupeZoom - 0.45).toFixed(2)));
+        this.render();
+      });
+
+    const stepLoupe = (delta: number) => {
+      if (!this.activeGame || !this.loupePieceId) return;
+      const unplaced = this.activeGame.pieces.filter(
+        (p) => !p.placed && !p.isMissing
+      );
+      if (unplaced.length <= 1) return;
+      const cur = unplaced.findIndex((p) => p.id === this.loupePieceId);
+      const nextIdx = (cur + delta + unplaced.length) % unplaced.length;
+      soundEngine.playClick();
+      this.loupePieceId = unplaced[nextIdx].id;
+      this.render();
+    };
+
+    this.root
+      .querySelector('#btn-loupe-prev')
+      ?.addEventListener('click', () => stepLoupe(-1));
+
+    this.root
+      .querySelector('#btn-loupe-next')
+      ?.addEventListener('click', () => stepLoupe(1));
+
+    this.root
+      .querySelector('#btn-loupe-rotate')
+      ?.addEventListener('click', () => {
+        if (this.loupePieceId) this.rotatePiece(this.loupePieceId);
+      });
+
+    this.root
+      .querySelector('#btn-loupe-pick')
+      ?.addEventListener('click', () => {
+        if (!this.activeGame || !this.loupePieceId) return;
+        soundEngine.playPickup();
+        this.activeGame.selectedPieceId = this.loupePieceId;
+        this.loupePieceId = null;
+        this.showAllPiecesGrid = false;
+        this.render();
+      });
 
     this.root
       .querySelector('#btn-rotate-selected')
