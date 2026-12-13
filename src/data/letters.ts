@@ -26,16 +26,16 @@ export const CHAPTERS: ChapterMeta[] = [
   { id: 8, title: 'Narrow Ribbons', subtitle: '8 Fine Strips • Pure Visual Fit', badge: 'CH 08', accent: '#9333ea', startLevel: 141, endLevel: 160 },
   { id: 9, title: 'Scorched Archive', subtitle: '8 Flipped Strips • 🔥 Burned Pieces', badge: 'CH 09', accent: '#ea580c', startLevel: 161, endLevel: 180 },
   { id: 10, title: 'Ninefold Embers', subtitle: '3×3 Grid (9 pcs) • 🔥 Burned Edges', badge: 'CH 10', accent: '#ca8a04', startLevel: 181, endLevel: 200 },
-  { id: 11, title: 'Rain-Soaked Vault', subtitle: '4×3 Grid (12 pcs) • 💧 Water Damage', badge: 'CH 11', accent: '#0284c7', startLevel: 201, endLevel: 220 },
-  { id: 12, title: 'Flooded Folios', subtitle: '4×3 Flipped • 💧 Water & 🔥 Burned', badge: 'CH 12', accent: '#6d28d9', startLevel: 221, endLevel: 240 },
-  { id: 13, title: 'Dust & Grime', subtitle: '9 Fine Strips • 🟤 Dirty Smudges', badge: 'CH 13', accent: '#78350f', startLevel: 241, endLevel: 260 },
-  { id: 14, title: 'Stained Threads', subtitle: '10 Flipped Strips • 🟤 Dirty & 💧 Wet', badge: 'CH 14', accent: '#c2410c', startLevel: 261, endLevel: 280 },
-  { id: 15, title: 'Faded Ink', subtitle: '5×3 Grid (15 pcs) • 🌫️ Unreadable Ink', badge: 'CH 15', accent: '#475569', startLevel: 281, endLevel: 300 },
-  { id: 16, title: 'Missing Evidence', subtitle: '4×4 Grid (16 pcs) • ❓ 1 Missing Piece', badge: 'CH 16', accent: '#7e22ce', startLevel: 301, endLevel: 320 },
-  { id: 17, title: 'Lost Fragments', subtitle: '4×4 Flipped • Damaged + 1 Missing', badge: 'CH 17', accent: '#9f1239', startLevel: 321, endLevel: 340 },
-  { id: 18, title: 'Grand Curator', subtitle: '5×4 Grid (20 pcs) • ❓ 2 Missing Pieces', badge: 'CH 18', accent: '#15803d', startLevel: 341, endLevel: 360 },
-  { id: 19, title: 'Labyrinth of Ashes', subtitle: '5×4 Flipped • All Damages + 2 Missing', badge: 'CH 19', accent: '#b45309', startLevel: 361, endLevel: 380 },
-  { id: 20, title: 'Eternal Archive', subtitle: '6×4 Legendary (24 pcs) • 3 Missing!', badge: 'CH 20', accent: '#d97706', startLevel: 381, endLevel: 400 },
+  { id: 11, title: 'Rain-Soaked Vault', subtitle: '4×3 Grid • 🕵️ Blind Start • 💧 Water', badge: 'CH 11', accent: '#0284c7', startLevel: 201, endLevel: 220 },
+  { id: 12, title: 'Flooded Folios', subtitle: '4×3 Flipped • 🕵️ Blind • 💧🔥 Damaged', badge: 'CH 12', accent: '#6d28d9', startLevel: 221, endLevel: 240 },
+  { id: 13, title: 'Dust & Grime', subtitle: '9 Fine Strips • 🕵️ Blind • 🟤 Dirty', badge: 'CH 13', accent: '#78350f', startLevel: 241, endLevel: 260 },
+  { id: 14, title: 'Stained Threads', subtitle: '10 Flipped • 🕵️ Blind • 🟤💧 Stained', badge: 'CH 14', accent: '#c2410c', startLevel: 261, endLevel: 280 },
+  { id: 15, title: 'Faded Ink', subtitle: '5×3 Grid • 🕵️ Blind • 🌫️ Unreadable', badge: 'CH 15', accent: '#475569', startLevel: 281, endLevel: 300 },
+  { id: 16, title: 'Missing Evidence', subtitle: '4×4 Grid • 🕵️ Blind • ❓ 1 Missing', badge: 'CH 16', accent: '#7e22ce', startLevel: 301, endLevel: 320 },
+  { id: 17, title: 'Lost Fragments', subtitle: '4×4 Flipped • 🕵️ Blind + 1 Missing', badge: 'CH 17', accent: '#9f1239', startLevel: 321, endLevel: 340 },
+  { id: 18, title: 'Grand Curator', subtitle: '5×4 Grid • 🕵️ Blind • ❓ 2 Missing', badge: 'CH 18', accent: '#15803d', startLevel: 341, endLevel: 360 },
+  { id: 19, title: 'Labyrinth of Ashes', subtitle: '5×4 Flipped • 🕵️ Blind + 2 Missing', badge: 'CH 19', accent: '#b45309', startLevel: 361, endLevel: 380 },
+  { id: 20, title: 'Eternal Archive', subtitle: '6×4 Legendary • 🕵️ Blind • 3 Missing!', badge: 'CH 20', accent: '#d97706', startLevel: 381, endLevel: 400 },
 ];
 
 /**
@@ -83,35 +83,36 @@ export function getShredConfigForLevel(levelNumber: number): ShredConfig {
   if (levelNumber <= 200) {
     return { mode: 'cross-cut', cols: 3, rows: 3, allowRotation: levelNumber > 190, maxMistakes: 4, previewSeconds: 3.5, hideSlotNumbers: true, damages: ['burned'] };
   }
+  // === TIER 3B: BLIND START (NO INTACT PREVIEW) + WATER, DIRTY, FADED (LV 201–300) ===
   if (levelNumber <= 220) {
-    return { mode: 'cross-cut', cols: 4, rows: 3, allowRotation: false, maxMistakes: 4, previewSeconds: 4, hideSlotNumbers: true, damages: ['water'] };
+    return { mode: 'cross-cut', cols: 4, rows: 3, allowRotation: false, maxMistakes: 4, previewSeconds: 0, hideSlotNumbers: true, skipIntactPreview: true, damages: ['water'] };
   }
   if (levelNumber <= 240) {
-    return { mode: 'cross-cut', cols: 4, rows: 3, allowRotation: true, maxMistakes: 4, previewSeconds: 4, hideSlotNumbers: true, damages: ['water', 'burned'] };
+    return { mode: 'cross-cut', cols: 4, rows: 3, allowRotation: true, maxMistakes: 4, previewSeconds: 0, hideSlotNumbers: true, skipIntactPreview: true, damages: ['water', 'burned'] };
   }
   if (levelNumber <= 260) {
-    return { mode: 'strip', cols: 9, rows: 1, allowRotation: levelNumber > 250, maxMistakes: 4, previewSeconds: 4, hideSlotNumbers: true, damages: ['dirty'] };
+    return { mode: 'strip', cols: 9, rows: 1, allowRotation: levelNumber > 250, maxMistakes: 4, previewSeconds: 0, hideSlotNumbers: true, skipIntactPreview: true, damages: ['dirty'] };
   }
   if (levelNumber <= 280) {
-    return { mode: 'rotated-strip', cols: 10, rows: 1, allowRotation: true, maxMistakes: 4, previewSeconds: 4, hideSlotNumbers: true, damages: ['dirty', 'water'] };
+    return { mode: 'rotated-strip', cols: 10, rows: 1, allowRotation: true, maxMistakes: 4, previewSeconds: 0, hideSlotNumbers: true, skipIntactPreview: true, damages: ['dirty', 'water'] };
   }
   if (levelNumber <= 300) {
-    return { mode: 'cross-cut', cols: 5, rows: 3, allowRotation: levelNumber > 290, maxMistakes: 4, previewSeconds: 4, hideSlotNumbers: true, damages: ['faded', 'dirty', 'burned'] };
+    return { mode: 'cross-cut', cols: 5, rows: 3, allowRotation: levelNumber > 290, maxMistakes: 4, previewSeconds: 0, hideSlotNumbers: true, skipIntactPreview: true, damages: ['faded', 'dirty', 'burned'] };
   }
-  // === TIER 4: DAMAGED + PERMANENTLY MISSING PIECES (LV 301–400) ===
+  // === TIER 4: BLIND START + ALL DAMAGES + PERMANENTLY MISSING PIECES (LV 301–400) ===
   if (levelNumber <= 320) {
-    return { mode: 'cross-cut', cols: 4, rows: 4, allowRotation: false, maxMistakes: 5, previewSeconds: 4, hideSlotNumbers: true, damages: ['burned', 'water'], missingCount: 1 };
+    return { mode: 'cross-cut', cols: 4, rows: 4, allowRotation: false, maxMistakes: 5, previewSeconds: 0, hideSlotNumbers: true, skipIntactPreview: true, damages: ['burned', 'water'], missingCount: 1 };
   }
   if (levelNumber <= 340) {
-    return { mode: 'cross-cut', cols: 4, rows: 4, allowRotation: true, maxMistakes: 5, previewSeconds: 4, hideSlotNumbers: true, damages: ['water', 'dirty', 'faded'], missingCount: 1 };
+    return { mode: 'cross-cut', cols: 4, rows: 4, allowRotation: true, maxMistakes: 5, previewSeconds: 0, hideSlotNumbers: true, skipIntactPreview: true, damages: ['water', 'dirty', 'faded'], missingCount: 1 };
   }
   if (levelNumber <= 360) {
-    return { mode: 'cross-cut', cols: 5, rows: 4, allowRotation: false, maxMistakes: 5, previewSeconds: 4.5, hideSlotNumbers: true, damages: ['burned', 'dirty', 'faded'], missingCount: 2 };
+    return { mode: 'cross-cut', cols: 5, rows: 4, allowRotation: false, maxMistakes: 5, previewSeconds: 0, hideSlotNumbers: true, skipIntactPreview: true, damages: ['burned', 'dirty', 'faded'], missingCount: 2 };
   }
   if (levelNumber <= 380) {
-    return { mode: 'cross-cut', cols: 5, rows: 4, allowRotation: true, maxMistakes: 5, previewSeconds: 4.5, hideSlotNumbers: true, damages: ['burned', 'water', 'dirty', 'faded'], missingCount: 2 };
+    return { mode: 'cross-cut', cols: 5, rows: 4, allowRotation: true, maxMistakes: 5, previewSeconds: 0, hideSlotNumbers: true, skipIntactPreview: true, damages: ['burned', 'water', 'dirty', 'faded'], missingCount: 2 };
   }
-  return { mode: 'cross-cut', cols: 6, rows: 4, allowRotation: levelNumber > 390, maxMistakes: 6, previewSeconds: 5, hideSlotNumbers: true, damages: ['burned', 'water', 'dirty', 'faded'], missingCount: 3 };
+  return { mode: 'cross-cut', cols: 6, rows: 4, allowRotation: levelNumber > 390, maxMistakes: 6, previewSeconds: 0, hideSlotNumbers: true, skipIntactPreview: true, damages: ['burned', 'water', 'dirty', 'faded'], missingCount: 3 };
 }
 
 // ============================================================================

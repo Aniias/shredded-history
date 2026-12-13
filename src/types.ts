@@ -39,6 +39,8 @@ export interface ShredConfig {
   damages?: DamageEffect[];
   /** Number of permanently lost shreds in expert levels (player leaves their slots empty) */
   missingCount?: number;
+  /** Expert levels skip showing the intact letter at the start (document arrives already shredded!) */
+  skipIntactPreview?: boolean;
 }
 
 export interface ReceiptItem {

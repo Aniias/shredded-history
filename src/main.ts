@@ -269,15 +269,23 @@ class ShreddedHistoryApp {
   }
 
   private describeCut(letter: HistoricalLetter): string {
-    const { cols, rows, allowRotation, hideSlotNumbers, damages, missingCount } =
-      letter.shredConfig;
+    const {
+      cols,
+      rows,
+      allowRotation,
+      hideSlotNumbers,
+      skipIntactPreview,
+      damages,
+      missingCount,
+    } = letter.shredConfig;
     const total = cols * rows;
     const base =
       rows > 1
         ? `${cols}×${rows} (${total} pcs)${allowRotation ? ' ↻' : ''}`
         : `${cols} strips${allowRotation ? ' ↻' : ''}`;
     const flags: string[] = [];
-    if (hideSlotNumbers) flags.push('No #');
+    if (skipIntactPreview) flags.push('🕵️ Blind');
+    else if (hideSlotNumbers) flags.push('No #');
     if (damages && damages.length > 0) {
       const icons: Record<DamageEffect, string> = {
         burned: '🔥',
@@ -292,8 +300,10 @@ class ShreddedHistoryApp {
   }
 
   private renderForensicPills(letter: HistoricalLetter): string {
-    const { hideSlotNumbers, damages, missingCount } = letter.shredConfig;
+    const { hideSlotNumbers, skipIntactPreview, damages, missingCount } =
+      letter.shredConfig;
     const pills: string[] = [];
+    if (skipIntactPreview) pills.push('🕵️ Blind Start (No Preview)');
     if (hideSlotNumbers) pills.push('Blank Board (No Slot #)');
     if (damages?.includes('burned')) pills.push('🔥 Burned');
     if (damages?.includes('water')) pills.push('💧 Water-Damaged');
@@ -339,17 +349,20 @@ class ShreddedHistoryApp {
       `${letter.id}-${Date.now()}`
     );
 
+    const blindStart = Boolean(letter.shredConfig.skipIntactPreview);
+    const firstPlayable = pieces.find((p) => !p.isMissing);
+
     this.activeGame = {
       letter,
       intactDataUrl,
       pieces,
-      phase: 'inspect',
-      selectedPieceId: null,
+      phase: blindStart ? 'reconstruct' : 'inspect',
+      selectedPieceId: blindStart ? firstPlayable?.id ?? null : null,
       mistakes: 0,
       maxMistakes: letter.shredConfig.maxMistakes,
       combo: 0,
       startedAt: Date.now(),
-      freePeeksLeft: 1,
+      freePeeksLeft: blindStart ? 0 : 1,
       isPeeking: false,
       lastSnappedSlot: null,
       wrongSlot: null,
@@ -358,6 +371,10 @@ class ShreddedHistoryApp {
 
     soundEngine.setAmbienceScene(letter.category);
     this.screen = 'play';
+    if (blindStart) {
+      soundEngine.playPickup();
+      this.showToast('🕵️ Blind Archive — Document arrived already shredded!', 2500);
+    }
     this.render();
   }
 
@@ -1380,9 +1397,13 @@ class ShreddedHistoryApp {
                </button>`
             : ''
         }
-        <button class="tool-btn" id="btn-peek">
-          👁 Peek ${game.freePeeksLeft > 0 ? '(Free)' : '(15 <span class="coin-badge">G</span>)'}
-        </button>
+        ${
+          !game.letter.shredConfig.skipIntactPreview
+            ? `<button class="tool-btn" id="btn-peek">
+                 👁 Peek ${game.freePeeksLeft > 0 ? '(Free)' : '(15 <span class="coin-badge">G</span>)'}
+               </button>`
+            : ''
+        }
         <button class="tool-btn highlight" id="btn-hint">
           💡 Hint (${this.state.hints})
         </button>
@@ -1514,7 +1535,7 @@ class ShreddedHistoryApp {
             <option value="no-guides" ${this.studioForm.challengePreset === 'no-guides' ? 'selected' : ''}>Hard — No Slot Numbers (Blank Board)</option>
             <option value="burned-water" ${this.studioForm.challengePreset === 'burned-water' ? 'selected' : ''}>Forensic — 🔥 Burned & 💧 Water-Damaged</option>
             <option value="dirty-faded" ${this.studioForm.challengePreset === 'dirty-faded' ? 'selected' : ''}>Forensic — 🟤 Dirty & 🌫️ Faded Unreadable</option>
-            <option value="master-missing" ${this.studioForm.challengePreset === 'master-missing' ? 'selected' : ''}>Master — All Damages + ❓ 1 Missing Piece!</option>
+            <option value="master-missing" ${this.studioForm.challengePreset === 'master-missing' ? 'selected' : ''}>Master — 🕵️ Blind Start + All Damages + ❓ 1 Missing!</option>
           </select>
         </div>
 
@@ -1884,6 +1905,7 @@ class ShreddedHistoryApp {
         : challengePreset === 'master-missing'
         ? {
             hideSlotNumbers: true,
+            skipIntactPreview: true,
             damages: ['burned', 'water', 'dirty', 'faded'] as DamageEffect[],
             missingCount: 1,
           }
