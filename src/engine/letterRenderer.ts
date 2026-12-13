@@ -1463,20 +1463,75 @@ function applyForensicDamage(
   pctx.restore();
 }
 
+/** Generates normalized pixel track sizes (uniform OR varied irregular proportions) */
+function computeTrackSizes(
+  totalPx: number,
+  count: number,
+  irregular: boolean,
+  rand: () => number
+): number[] {
+  if (!irregular || count <= 1) {
+    const base = Math.floor(totalPx / count);
+    return Array.from({ length: count }, (_, i) =>
+      i === count - 1 ? totalPx - base * (count - 1) : base
+    );
+  }
+  const weights = Array.from({ length: count }, (_, i) => {
+    // Alternate bias so adjacent pieces visibly contrast (narrow vs wide / square vs tall)
+    const bias = i % 2 === 0 ? 0.62 : 1.32;
+    return Math.max(0.55, Math.min(1.55, bias + (rand() - 0.5) * 0.48));
+  });
+  const sum = weights.reduce((a, b) => a + b, 0);
+  const sizes: number[] = [];
+  let acc = 0;
+  for (let i = 0; i < count; i++) {
+    if (i === count - 1) {
+      sizes.push(totalPx - acc);
+    } else {
+      const px = Math.max(48, Math.round((weights[i] / sum) * totalPx));
+      sizes.push(px);
+      acc += px;
+    }
+  }
+  return sizes;
+}
+
 /**
  * Step 2: Realistic Mechanical Paper Shredder Engine.
  * Slices the intact document into jagged, organic micro-serrated strips or cross-cut pieces
- * with authentic torn-cellulose edge highlights, optional forensic damage, and missing pieces.
+ * with optional irregular strip/square/rectangle proportions, forensic damage, and missing pieces.
  */
 export function shredLetterCanvas(
   sourceCanvas: HTMLCanvasElement,
   config: ShredConfig,
   seedKey: string
 ): ShredPiece[] {
-  const { cols, rows, allowRotation, damages = [], missingCount = 0 } = config;
-  const pieceW = Math.floor(sourceCanvas.width / cols);
-  const pieceH = Math.floor(sourceCanvas.height / rows);
+  const {
+    cols,
+    rows,
+    allowRotation,
+    irregularCuts = false,
+    damages = [],
+    missingCount = 0,
+  } = config;
   const rand = mulberry32(hashString(seedKey + '-shred'));
+
+  const colWidths = computeTrackSizes(sourceCanvas.width, cols, irregularCuts, rand);
+  const rowHeights = computeTrackSizes(sourceCanvas.height, rows, irregularCuts, rand);
+
+  const colOffsets: number[] = [];
+  let cxAcc = 0;
+  for (const w of colWidths) {
+    colOffsets.push(cxAcc);
+    cxAcc += w;
+  }
+
+  const rowOffsets: number[] = [];
+  let ryAcc = 0;
+  for (const h of rowHeights) {
+    rowOffsets.push(ryAcc);
+    ryAcc += h;
+  }
 
   const total = cols * rows;
 
@@ -1512,10 +1567,10 @@ export function shredLetterCanvas(
   for (let row = 0; row < rows; row++) {
     for (let col = 0; col < cols; col++) {
       const slotIndex = row * cols + col;
-      const sx = col * pieceW;
-      const sy = row * pieceH;
-      const sw = col === cols - 1 ? sourceCanvas.width - sx : pieceW;
-      const sh = row === rows - 1 ? sourceCanvas.height - sy : pieceH;
+      const sx = colOffsets[col];
+      const sy = rowOffsets[row];
+      const sw = colWidths[col];
+      const sh = rowHeights[row];
 
       const pieceCanvas = document.createElement('canvas');
       pieceCanvas.width = sw;
@@ -1529,16 +1584,14 @@ export function shredLetterCanvas(
       const step = 9;
       pctx.moveTo(0, 0);
 
-      // Top cut boundary
       if (row > 0) {
         for (let x = step; x < sw; x += step) {
           const j = 1.2 + Math.abs(Math.sin(x * 0.27 + col * 2.1)) * 2.4 + rand() * 1.1;
-          pctx.lineTo(x, (Math.floor(x / step) % 2 === 0 ? j : 0.3));
+          pctx.lineTo(x, Math.floor(x / step) % 2 === 0 ? j : 0.3);
         }
       }
       pctx.lineTo(sw, 0);
 
-      // Right cut boundary
       if (col < cols - 1) {
         for (let y = step; y < sh; y += step) {
           const j = 1.2 + Math.abs(Math.cos(y * 0.21 + row * 1.7)) * 2.4 + rand() * 1.1;
@@ -1547,7 +1600,6 @@ export function shredLetterCanvas(
       }
       pctx.lineTo(sw, sh);
 
-      // Bottom cut boundary
       if (row < rows - 1) {
         for (let x = sw - step; x > 0; x -= step) {
           const j = 1.2 + Math.abs(Math.sin(x * 0.25 + row)) * 2.4 + rand() * 1.1;
@@ -1556,7 +1608,6 @@ export function shredLetterCanvas(
       }
       pctx.lineTo(0, sh);
 
-      // Left cut boundary
       if (col > 0) {
         for (let y = sh - step; y > 0; y -= step) {
           const j = 1.2 + Math.abs(Math.cos(y * 0.23 + col)) * 2.4 + rand() * 1.1;
@@ -1573,7 +1624,6 @@ export function shredLetterCanvas(
         applyForensicDamage(pctx, sw, sh, pieceDamage, rand);
       }
 
-      // Subtle paper thickness & torn fiber edge lighting
       pctx.strokeStyle = 'rgba(255, 253, 246, 0.72)';
       pctx.lineWidth = 2.2;
       pctx.stroke();
@@ -1593,9 +1643,17 @@ export function shredLetterCanvas(
         dataUrl: pieceCanvas.toDataURL('image/png'),
         width: sw,
         height: sh,
+        xFrac: sx / sourceCanvas.width,
+        yFrac: sy / sourceCanvas.height,
+        wFrac: sw / sourceCanvas.width,
+        hFrac: sh / sourceCanvas.height,
         rotation: shouldFlip ? 180 : 0,
         placed: false,
-        trayTilt: (rand() - 0.5) * 4.8,
+        currentSlot: null,
+        deskX: 15 + rand() * 70,
+        deskY: 16 + rand() * 68,
+        zIndex: slotIndex + 2,
+        trayTilt: (rand() - 0.5) * 6.5,
         damage: pieceDamage,
         isMissing,
       });
@@ -1616,6 +1674,20 @@ export function shredLetterCanvas(
     const j = Math.floor(rand() * (i + 1));
     [pieces[i], pieces[j]] = [pieces[j], pieces[i]];
   }
+
+  // Spread pieces neatly across the open Freeform Desk so all are visible & grabbable
+  const visible = pieces.filter((p) => !p.isMissing);
+  const spreadCols = Math.ceil(Math.sqrt(visible.length * 1.15));
+  const spreadRows = Math.ceil(visible.length / spreadCols);
+  visible.forEach((p, idx) => {
+    const sc = idx % spreadCols;
+    const sr = Math.floor(idx / spreadCols);
+    const baseX = 14 + ((sc + 0.5) / spreadCols) * 72;
+    const baseY = 14 + ((sr + 0.5) / spreadRows) * 72;
+    p.deskX = Math.max(10, Math.min(90, baseX + (rand() - 0.5) * 9));
+    p.deskY = Math.max(12, Math.min(88, baseY + (rand() - 0.5) * 9));
+    p.zIndex = 10 + idx;
+  });
 
   if (pieces.every((p, idx) => p.slotIndex === idx) && pieces.length > 1) {
     [pieces[0], pieces[1]] = [pieces[1], pieces[0]];

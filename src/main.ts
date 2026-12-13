@@ -29,6 +29,7 @@ import {
   DocumentCategory,
   HistoricalLetter,
   PaperStyle,
+  PlayBoardMode,
   PlayerState,
   RewardType,
   SavedGameSession,
@@ -73,6 +74,8 @@ class ShreddedHistoryApp {
   private showAllPiecesGrid = false;
   private loupePieceId: string | null = null;
   private loupeZoom = 1.6;
+  private lastBackPressAt = 0;
+  private topFreeformZ = 30;
 
   private icon(name: string, size: 'xs' | 'sm' | 'md' | 'lg' | 'xl' = 'sm'): string {
     return `<img class="g-icon g-icon-${size}" src="./images/icons/${name}.png" alt="" draggable="false" />`;
@@ -171,10 +174,26 @@ class ShreddedHistoryApp {
         }
       }).catch(() => {});
       App.addListener('backButton', () => {
-        if (this.modalHtml) {
+        if (this.loupePieceId) {
+          this.loupePieceId = null;
+          this.render();
+        } else if (this.showAllPiecesGrid) {
+          this.showAllPiecesGrid = false;
+          this.render();
+        } else if (this.modalHtml) {
           this.closeModal();
         } else if (this.screen !== 'home') {
           this.navigate('home');
+        } else {
+          // Double-press Back on Main Menu to exit cleanly
+          const now = Date.now();
+          if (now - this.lastBackPressAt < 2000) {
+            savePlayerState(this.state);
+            App.exitApp().catch(() => {});
+          } else {
+            this.lastBackPressAt = now;
+            this.showToast('Press back again to exit', 2000);
+          }
         }
       }).catch(() => {});
     }
@@ -627,38 +646,73 @@ class ShreddedHistoryApp {
     this.render();
   }
 
-  private attemptPlacePiece(pieceId: string, slotIndex: number): void {
+  private setPlayMode(mode: PlayBoardMode): void {
+    this.state.playMode = mode;
+    soundEngine.playClick();
+    savePlayerState(this.state);
+    this.showToast(
+      mode === 'freeform'
+        ? 'Freeform Desk Mode — drag & arrange all pieces freely!'
+        : 'Grid Mode — structured restoration slots',
+      1800
+    );
+    this.render();
+  }
+
+  private scatterFreeformPieces(): void {
+    const game = this.activeGame;
+    if (!game) return;
+    const unplaced = game.pieces.filter((p) => !p.placed && !p.isMissing);
+    const total = unplaced.length;
+    unplaced.forEach((p, idx) => {
+      // Arrange neatly around the perimeter outside the center mat
+      const angle = (idx / Math.max(1, total)) * Math.PI * 2;
+      p.deskX = Math.max(10, Math.min(90, 50 + Math.cos(angle) * 38));
+      p.deskY = Math.max(12, Math.min(88, 50 + Math.sin(angle) * 40));
+      p.zIndex = ++this.topFreeformZ;
+    });
+    soundEngine.playPickup();
+    this.render();
+  }
+
+  /**
+   * Places a piece into a Grid Mode slot:
+   *  - Exact match & upright: locks immediately with chime!
+   *  - Any other slot: places tentatively on the board (or swaps with existing tentative piece!)
+   *    so the player can drag & rearrange pieces freely right on the board!
+   */
+  private placeOrSwapOnGrid(pieceId: string, targetSlot: number): void {
     const game = this.activeGame;
     if (!game || game.phase !== 'reconstruct') return;
 
     const piece = game.pieces.find((p) => p.id === pieceId);
-    if (!piece || piece.placed) return;
+    if (!piece || piece.placed || piece.isMissing) return;
 
-    if (game.pieces.some((p) => p.placed && p.slotIndex === slotIndex)) return;
+    // Cannot drop onto an already-locked slot
+    if (game.pieces.some((p) => p.placed && p.slotIndex === targetSlot)) return;
 
-    if (piece.slotIndex === slotIndex) {
-      if (piece.rotation !== 0) {
-        soundEngine.playWrong();
-        game.wrongSlot = slotIndex;
-        this.showToast('Upside down! Tap ↻ Rotate 180° first.');
-        this.render();
-        window.setTimeout(() => {
-          if (this.activeGame) {
-            this.activeGame.wrongSlot = null;
-            this.render();
-          }
-        }, 420);
-        return;
+    const occupant = game.pieces.find(
+      (p) => !p.placed && !p.isMissing && p.currentSlot === targetSlot && p.id !== piece.id
+    );
+
+    const prevSlot = piece.currentSlot;
+
+    // Direct hit on its exact target slot!
+    if (piece.slotIndex === targetSlot && piece.rotation === 0) {
+      if (occupant) {
+        occupant.currentSlot = prevSlot;
       }
-
+      piece.currentSlot = targetSlot;
       piece.placed = true;
       game.combo += 1;
-      game.lastSnappedSlot = slotIndex;
+      game.lastSnappedSlot = targetSlot;
       game.wrongSlot = null;
       this.state.stats.totalShredsPlaced += 1;
       soundEngine.playSnap(game.combo - 1);
 
-      const nextPiece = game.pieces.find((p) => !p.placed && !p.isMissing);
+      const nextPiece = game.pieces.find(
+        (p) => !p.placed && !p.isMissing && p.currentSlot === null
+      ) ?? game.pieces.find((p) => !p.placed && !p.isMissing);
       game.selectedPieceId = nextPiece?.id ?? null;
 
       if (game.combo >= 3) {
@@ -666,7 +720,6 @@ class ShreddedHistoryApp {
       }
 
       this.render();
-
       window.setTimeout(() => {
         if (this.activeGame) {
           this.activeGame.lastSnappedSlot = null;
@@ -682,31 +735,104 @@ class ShreddedHistoryApp {
       return;
     }
 
-    game.combo = 0;
-    game.mistakes += 1;
-    game.wrongSlot = slotIndex;
-    soundEngine.playWrong();
+    // Exact slot but upside-down -> gentle warning without losing a try
+    if (piece.slotIndex === targetSlot && piece.rotation !== 0) {
+      soundEngine.playWrong();
+      game.wrongSlot = targetSlot;
+      this.showToast('Right spot, but upside down! Tap 180° to flip.');
+      this.render();
+      window.setTimeout(() => {
+        if (this.activeGame) {
+          this.activeGame.wrongSlot = null;
+          this.render();
+        }
+      }, 420);
+      return;
+    }
+
+    // Tentative placement / on-board swap!
+    if (occupant) {
+      occupant.currentSlot = prevSlot;
+      // Check if swapped occupant just landed on ITS exact right slot!
+      if (occupant.currentSlot === occupant.slotIndex && occupant.rotation === 0) {
+        occupant.placed = true;
+        game.lastSnappedSlot = occupant.slotIndex;
+        soundEngine.playSnap(game.combo);
+      }
+    }
+    piece.currentSlot = targetSlot;
+    soundEngine.playPickup();
+
+    const nextInTray = game.pieces.find(
+      (p) => !p.placed && !p.isMissing && p.currentSlot === null
+    );
+    if (nextInTray) game.selectedPieceId = nextInTray.id;
+
     this.persistActiveSession();
     this.render();
 
-    window.setTimeout(() => {
-      if (this.activeGame) {
-        this.activeGame.wrongSlot = null;
-        this.render();
-      }
-    }, 420);
-
-    if (game.mistakes >= game.maxMistakes) {
-      this.showSecondChanceModal();
-    } else {
-      const left = game.maxMistakes - game.mistakes;
-      const missingNote = game.letter.shredConfig.missingCount
-        ? ` (${game.letter.shredConfig.missingCount} piece missing!)`
-        : '';
-      this.showToast(
-        `Wrong spot${missingNote} — ${left} ${left === 1 ? 'try' : 'tries'} left`
-      );
+    // Auto-check if player filled every surviving piece onto the board!
+    const surviving = game.pieces.filter((p) => !p.isMissing);
+    if (surviving.every((p) => p.placed || p.currentSlot !== null)) {
+      this.validateTentativeGridPieces();
     }
+  }
+
+  /** Checks all tentative unlocked pieces currently on the Grid board */
+  private validateTentativeGridPieces(): void {
+    const game = this.activeGame;
+    if (!game) return;
+    const tentative = game.pieces.filter(
+      (p) => !p.placed && !p.isMissing && p.currentSlot !== null
+    );
+    if (tentative.length === 0) return;
+
+    let wrongCount = 0;
+    let firstWrongSlot: number | null = null;
+    for (const p of tentative) {
+      if (p.currentSlot === p.slotIndex && p.rotation === 0) {
+        p.placed = true;
+        game.lastSnappedSlot = p.slotIndex;
+        this.state.stats.totalShredsPlaced += 1;
+      } else {
+        wrongCount += 1;
+        if (firstWrongSlot === null) firstWrongSlot = p.currentSlot;
+      }
+    }
+
+    if (game.pieces.every((p) => p.placed || p.isMissing)) {
+      this.handleVictory();
+      return;
+    }
+
+    if (wrongCount > 0) {
+      game.combo = 0;
+      game.mistakes += 1;
+      game.wrongSlot = firstWrongSlot;
+      soundEngine.playWrong();
+      this.persistActiveSession();
+      this.render();
+
+      window.setTimeout(() => {
+        if (this.activeGame) {
+          this.activeGame.wrongSlot = null;
+          this.render();
+        }
+      }, 450);
+
+      if (game.mistakes >= game.maxMistakes) {
+        this.showSecondChanceModal();
+      } else {
+        const left = game.maxMistakes - game.mistakes;
+        this.showToast(
+          `${wrongCount} piece${wrongCount > 1 ? 's' : ''} out of place — drag on board to swap! (${left} ${left === 1 ? 'try' : 'tries'} left)`
+        );
+      }
+    }
+  }
+
+  private attemptPlacePiece(pieceId: string, slotIndex: number): void {
+    this.placeOrSwapOnGrid(pieceId, slotIndex);
   }
 
   private useHint(): void {
@@ -727,6 +853,7 @@ class ShreddedHistoryApp {
     this.state.hints -= 1;
     target.rotation = 0;
     target.placed = true;
+    target.currentSlot = target.slotIndex;
     game.lastSnappedSlot = target.slotIndex;
     this.state.stats.totalShredsPlaced += 1;
     soundEngine.playSnap(game.combo);
@@ -1475,6 +1602,15 @@ class ShreddedHistoryApp {
         </div>
       </div>
 
+      <div class="mode-switch-bar" role="group" aria-label="Board Mode">
+        <button class="audio-mode-btn ${this.state.playMode === 'grid' ? 'active' : ''}" data-set-playmode="grid">
+          ⊞ Grid Board
+        </button>
+        <button class="audio-mode-btn ${this.state.playMode === 'freeform' ? 'active' : ''}" data-set-playmode="freeform">
+          ✋ Freeform Desk
+        </button>
+      </div>
+
       <div class="audio-mode-bar" role="group" aria-label="Background Audio Mode">
         <button class="audio-mode-btn ${this.state.audioMode === 'ambience' ? 'active' : ''}" data-set-audio="ambience">
           ${this.icon('ambience', 'xs')} Ambience
@@ -1702,10 +1838,98 @@ class ShreddedHistoryApp {
       `;
     }
 
-    const unplacedPieces = game.pieces.filter((p) => !p.placed && !p.isMissing);
-    const selectedPiece = unplacedPieces.find(
+    const unplacedPieces = game.pieces.filter(
+      (p) => !p.placed && !p.isMissing && p.currentSlot === null
+    );
+    const allRemainingPieces = game.pieces.filter((p) => !p.placed && !p.isMissing);
+    const selectedPiece = allRemainingPieces.find(
       (p) => p.id === game.selectedPieceId
     );
+    const tentativeCount = game.pieces.filter(
+      (p) => !p.placed && !p.isMissing && p.currentSlot !== null
+    ).length;
+
+    // === MODE B: FREEFORM SCATTERED DESK MODE (ALL PIECES ON DESK!) ===
+    if (this.state.playMode === 'freeform') {
+      const deskPieces = game.pieces.filter((p) => !p.isMissing);
+      return `
+        ${headerHtml}
+
+        <div class="freeform-stage-wrap ${this.boardZoomed ? 'zoomed' : ''}" id="freeform-stage">
+          <button class="board-zoom-fab" id="btn-board-zoom" title="Zoom Desk">
+            ${this.icon('peek', 'xs')} ${this.boardZoomed ? '1× Fit' : 'Zoom Desk'}
+          </button>
+
+          <div class="freeform-canvas" id="freeform-canvas">
+            <div class="freeform-mat" id="freeform-mat">
+              <div class="freeform-mat-label">RESTORATION AREA</div>
+              ${
+                game.isPeeking
+                  ? `<img src="${game.intactDataUrl}" alt="Peek" style="width:100%;height:100%;object-fit:fill;opacity:0.38;border-radius:6px;" />`
+                  : ''
+              }
+            </div>
+
+            ${deskPieces
+              .map((p) => {
+                const isSelected = !p.placed && p.id === game.selectedPieceId;
+                const isSnapped = game.lastSnappedSlot === p.slotIndex;
+                return `
+                  <div
+                    class="freeform-piece ${p.placed ? 'locked' : ''} ${isSelected ? 'selected' : ''} ${p.rotation === 180 ? 'rotated' : ''} ${isSnapped ? 'just-snapped' : ''}"
+                    data-free-piece="${p.id}"
+                    style="
+                      left: ${p.deskX.toFixed(2)}%;
+                      top: ${p.deskY.toFixed(2)}%;
+                      z-index: ${p.placed ? 4 : p.zIndex};
+                      transform: translate(-50%, -50%) rotate(${p.placed ? 0 : p.trayTilt.toFixed(1)}deg);
+                    "
+                  >
+                    <img src="${p.dataUrl}" alt="Paper piece" draggable="false" />
+                    ${
+                      !p.placed && allowRotation
+                        ? `<button class="rotate-badge" data-rotate-id="${p.id}" title="Rotate 180°">↻</button>`
+                        : ''
+                    }
+                  </div>
+                `;
+              })
+              .join('')}
+          </div>
+        </div>
+
+        <div class="play-toolbar">
+          <button class="tool-btn" id="btn-toggle-playmode" title="Switch to Grid Mode">
+            ⊞ Grid
+          </button>
+          <button class="tool-btn" id="btn-loupe-selected" ${selectedPiece ? '' : 'disabled'} title="Zoom selected piece">
+            ${this.icon('peek', 'xs')} Zoom
+          </button>
+          ${
+            allowRotation
+              ? `<button class="tool-btn ${selectedPiece ? 'highlight' : ''}" id="btn-rotate-selected" ${selectedPiece ? '' : 'disabled'}>
+                   ${this.icon('rotate', 'xs')} 180°
+                 </button>`
+              : `<button class="tool-btn" id="btn-scatter-desk" title="Spread pieces">
+                   ↻ Spread
+                 </button>`
+          }
+          <button class="tool-btn highlight" id="btn-hint">
+            ${this.icon('hint', 'xs')} Hint (${this.state.hints})
+          </button>
+        </div>
+      `;
+    }
+
+    // === MODE A: GRID MODE (WITH IRREGULAR PROPORTIONS + ON-BOARD DRAG/SWAP!) ===
+    const colFracs = Array.from({ length: cols }, (_, c) => {
+      const sample = game.pieces.find((p) => p.col === c);
+      return `${((sample?.wFrac ?? 1 / cols) * 100).toFixed(2)}fr`;
+    }).join(' ');
+    const rowFracs = Array.from({ length: rows }, (_, r) => {
+      const sample = game.pieces.find((p) => p.row === r);
+      return `${((sample?.hFrac ?? 1 / rows) * 100).toFixed(2)}fr`;
+    }).join(' ');
 
     return `
       ${headerHtml}
@@ -1717,13 +1941,19 @@ class ShreddedHistoryApp {
         <div
           class="restoration-board"
           id="restoration-board"
-          style="grid-template-columns: repeat(${cols}, 1fr); grid-template-rows: repeat(${rows}, 1fr);"
+          style="grid-template-columns: ${colFracs}; grid-template-rows: ${rowFracs};"
         >
           ${Array.from({ length: totalCount })
             .map((_, slotIndex) => {
-              const placedPiece = game.pieces.find(
+              const lockedPiece = game.pieces.find(
                 (p) => p.placed && p.slotIndex === slotIndex
               );
+              const tentativePiece = !lockedPiece
+                ? game.pieces.find(
+                    (p) => !p.placed && !p.isMissing && p.currentSlot === slotIndex
+                  )
+                : undefined;
+              const shownPiece = lockedPiece ?? tentativePiece;
               const missingSlot =
                 allSolved &&
                 game.pieces.some((p) => p.isMissing && p.slotIndex === slotIndex);
@@ -1731,12 +1961,13 @@ class ShreddedHistoryApp {
               const isWrong = game.wrongSlot === slotIndex;
               return `
                 <div
-                  class="board-slot ${placedPiece ? 'filled' : ''} ${missingSlot ? 'missing-revealed' : ''} ${isSnapped ? 'just-snapped' : ''} ${isWrong ? 'wrong-shake' : ''}"
+                  class="board-slot ${lockedPiece ? 'filled' : ''} ${tentativePiece ? 'tentative' : ''} ${missingSlot ? 'missing-revealed' : ''} ${isSnapped ? 'just-snapped' : ''} ${isWrong ? 'wrong-shake' : ''}"
                   data-slot="${slotIndex}"
+                  ${tentativePiece ? `data-board-piece-id="${tentativePiece.id}"` : ''}
                 >
                   ${
-                    placedPiece
-                      ? `<img class="placed-piece-img" src="${placedPiece.dataUrl}" alt="Restored strip" />`
+                    shownPiece
+                      ? `<img class="placed-piece-img" src="${shownPiece.dataUrl}" alt="Piece" style="transform: rotate(${shownPiece.rotation}deg);" />`
                       : missingSlot
                       ? `<span class="missing-label">LOST</span>`
                       : hideSlotNumbers
@@ -1757,7 +1988,10 @@ class ShreddedHistoryApp {
       </div>
 
       <div class="play-toolbar">
-        <button class="tool-btn ${selectedPiece ? '' : ''}" id="btn-loupe-selected" ${selectedPiece ? '' : 'disabled'} title="Zoom in & read selected piece">
+        <button class="tool-btn" id="btn-toggle-playmode" title="Switch to Freeform Desk Mode">
+          ✋ Free
+        </button>
+        <button class="tool-btn" id="btn-loupe-selected" ${selectedPiece ? '' : 'disabled'} title="Zoom in & read selected piece">
           ${this.icon('peek', 'xs')} Zoom
         </button>
         ${
@@ -1765,10 +1999,11 @@ class ShreddedHistoryApp {
             ? `<button class="tool-btn ${selectedPiece ? 'highlight' : ''}" id="btn-rotate-selected" ${selectedPiece ? '' : 'disabled'}>
                  ${this.icon('rotate', 'xs')} 180°
                </button>`
-            : ''
-        }
-        ${
-          !game.letter.shredConfig.skipIntactPreview
+            : tentativeCount > 0
+            ? `<button class="tool-btn highlight" id="btn-check-board">
+                 ✓ Check
+               </button>`
+            : !game.letter.shredConfig.skipIntactPreview
             ? `<button class="tool-btn" id="btn-peek">
                  👁 Peek ${game.freePeeksLeft > 0 ? '' : '(15)'}
                </button>`
@@ -1779,11 +2014,11 @@ class ShreddedHistoryApp {
         </button>
       </div>
 
-      <div class="tray-container">
+      <div class="tray-container" id="tray-drop-zone">
         <div class="tray-header">
-          <span>Shredded Pieces (${unplacedPieces.length} left)</span>
+          <span>Shredded Pieces (${unplacedPieces.length} in tray)</span>
           <button class="tray-action-link" id="btn-open-all-pieces">
-            ⊞ View All (${unplacedPieces.length})
+            ⊞ View All (${allRemainingPieces.length})
           </button>
         </div>
         <div class="shred-tray" id="shred-tray">
@@ -2227,6 +2462,55 @@ class ShreddedHistoryApp {
       ?.addEventListener('click', () => this.triggerShredding());
 
     this.root
+      .querySelectorAll<HTMLElement>('[data-set-playmode]')
+      .forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const mode = btn.dataset.setPlaymode as PlayBoardMode;
+          if (mode) this.setPlayMode(mode);
+        });
+      });
+
+    this.root
+      .querySelector('#btn-toggle-playmode')
+      ?.addEventListener('click', () => {
+        this.setPlayMode(
+          this.state.playMode === 'freeform' ? 'grid' : 'freeform'
+        );
+      });
+
+    this.root
+      .querySelector('#btn-scatter-desk')
+      ?.addEventListener('click', () => this.scatterFreeformPieces());
+
+    this.root
+      .querySelector('#btn-check-board')
+      ?.addEventListener('click', () => this.validateTentativeGridPieces());
+
+    // Size & position Freeform Desk pieces proportionally to the mat!
+    if (this.state.playMode === 'freeform' && this.activeGame?.phase === 'reconstruct') {
+      this.layoutFreeformPieces();
+    }
+
+    // Bind On-Board tentative piece drag-to-swap (Grid Mode)
+    this.root
+      .querySelectorAll<HTMLElement>('[data-board-piece-id]')
+      .forEach((slotEl) => {
+        slotEl.addEventListener('pointerdown', (ev) => {
+          const pid = slotEl.dataset.boardPieceId;
+          if (pid) this.onPiecePointerDown(ev, slotEl, pid);
+        });
+      });
+
+    // Bind Freeform Desk 60fps direct hand dragging
+    this.root
+      .querySelectorAll<HTMLElement>('[data-free-piece]')
+      .forEach((el) => {
+        el.addEventListener('pointerdown', (ev) =>
+          this.onFreeformPointerDown(ev, el)
+        );
+      });
+
+    this.root
       .querySelector('#btn-board-zoom')
       ?.addEventListener('click', () => {
         soundEngine.playClick();
@@ -2612,11 +2896,146 @@ class ShreddedHistoryApp {
     this.startLetter(customLetter, false);
   }
 
-  private onPiecePointerDown(ev: PointerEvent, pieceEl: HTMLElement): void {
+  private layoutFreeformPieces(): void {
+    const game = this.activeGame;
+    const matEl = this.root.querySelector<HTMLElement>('#freeform-mat');
+    const canvasEl = this.root.querySelector<HTMLElement>('#freeform-canvas');
+    if (!game || !matEl || !canvasEl) return;
+
+    const matW = matEl.offsetWidth;
+    const matH = matEl.offsetHeight;
+    const matLeft = matEl.offsetLeft - matW / 2;
+    const matTop = matEl.offsetTop - matH / 2;
+
+    this.root
+      .querySelectorAll<HTMLElement>('[data-free-piece]')
+      .forEach((el) => {
+        const p = game.pieces.find((x) => x.id === el.dataset.freePiece);
+        if (!p) return;
+        const pw = Math.max(24, Math.round(p.wFrac * matW));
+        const ph = Math.max(24, Math.round(p.hFrac * matH));
+        el.style.width = `${pw}px`;
+        el.style.height = `${ph}px`;
+
+        if (p.placed) {
+          const exactX = matLeft + (p.xFrac + p.wFrac / 2) * matW;
+          const exactY = matTop + (p.yFrac + p.hFrac / 2) * matH;
+          el.style.left = `${exactX}px`;
+          el.style.top = `${exactY}px`;
+        }
+      });
+  }
+
+  private onFreeformPointerDown(ev: PointerEvent, el: HTMLElement): void {
+    const game = this.activeGame;
+    if (!game || game.phase !== 'reconstruct') return;
+    const pid = el.dataset.freePiece;
+    if (!pid) return;
+    const piece = game.pieces.find((p) => p.id === pid);
+    if (!piece || piece.placed || piece.isMissing) return;
+
+    ev.stopPropagation();
+    soundEngine.playPickup();
+    game.selectedPieceId = pid;
+    piece.zIndex = ++this.topFreeformZ;
+    el.style.zIndex = String(piece.zIndex);
+    el.classList.add('dragging');
+
+    const canvasEl = this.root.querySelector<HTMLElement>('#freeform-canvas');
+    const matEl = this.root.querySelector<HTMLElement>('#freeform-mat');
+    if (!canvasEl || !matEl) return;
+
+    const canvasRect = canvasEl.getBoundingClientRect();
+    const startRect = el.getBoundingClientRect();
+    const offsetX = ev.clientX - (startRect.left + startRect.width / 2);
+    const offsetY = ev.clientY - (startRect.top + startRect.height / 2);
+    let moved = false;
+
+    const onMove = (mEv: PointerEvent) => {
+      moved = true;
+      const cRect = canvasEl.getBoundingClientRect();
+      const cx = mEv.clientX - offsetX - cRect.left;
+      const cy = mEv.clientY - offsetY - cRect.top;
+      const clampedX = Math.max(18, Math.min(cRect.width - 18, cx));
+      const clampedY = Math.max(18, Math.min(cRect.height - 18, cy));
+      piece.deskX = (clampedX / cRect.width) * 100;
+      piece.deskY = (clampedY / cRect.height) * 100;
+      el.style.left = `${piece.deskX.toFixed(2)}%`;
+      el.style.top = `${piece.deskY.toFixed(2)}%`;
+    };
+
+    const onUp = () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
+      el.classList.remove('dragging');
+
+      // Check magnetic snap against true target position on the Restoration Mat!
+      const cRect = canvasEl.getBoundingClientRect();
+      const mRect = matEl.getBoundingClientRect();
+      const pieceCenterX = cRect.left + (piece.deskX / 100) * cRect.width;
+      const pieceCenterY = cRect.top + (piece.deskY / 100) * cRect.height;
+      const targetX = mRect.left + (piece.xFrac + piece.wFrac / 2) * mRect.width;
+      const targetY = mRect.top + (piece.yFrac + piece.hFrac / 2) * mRect.height;
+
+      const dist = Math.hypot(pieceCenterX - targetX, pieceCenterY - targetY);
+      const snapRadius = Math.max(26, Math.min(44, mRect.width * 0.14));
+
+      if (moved && dist <= snapRadius) {
+        if (piece.rotation !== 0) {
+          soundEngine.playWrong();
+          this.showToast('Almost! Tap 180° to flip this piece upright.');
+          this.render();
+          return;
+        }
+        piece.placed = true;
+        piece.currentSlot = piece.slotIndex;
+        game.combo += 1;
+        game.lastSnappedSlot = piece.slotIndex;
+        this.state.stats.totalShredsPlaced += 1;
+        soundEngine.playSnap(game.combo - 1);
+
+        const nextP = game.pieces.find((p) => !p.placed && !p.isMissing);
+        game.selectedPieceId = nextP?.id ?? null;
+
+        this.render();
+        window.setTimeout(() => {
+          if (this.activeGame) {
+            this.activeGame.lastSnappedSlot = null;
+            this.render();
+          }
+        }, 500);
+
+        if (game.pieces.every((p) => p.placed || p.isMissing)) {
+          this.handleVictory();
+        } else {
+          this.persistActiveSession();
+        }
+        return;
+      }
+
+      // Stays cleanly where dropped on the desk for free hand sorting!
+      if (!moved && canvasRect.width > 0) {
+        this.render();
+      } else {
+        this.render();
+      }
+    };
+
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
+  }
+
+  private onPiecePointerDown(
+    ev: PointerEvent,
+    pieceEl: HTMLElement,
+    explicitPieceId?: string
+  ): void {
     const game = this.activeGame;
     if (!game || game.phase !== 'reconstruct') return;
 
-    const pieceId = pieceEl.dataset.pieceId;
+    const pieceId = explicitPieceId ?? pieceEl.dataset.pieceId;
     if (!pieceId) return;
     const piece = game.pieces.find((p) => p.id === pieceId);
     if (!piece || piece.placed) return;
@@ -2640,10 +3059,10 @@ class ShreddedHistoryApp {
 
       if (!this.dragState.moved && Math.hypot(dx, dy) > 8) {
         this.dragState.moved = true;
-        const firstSlot = this.root.querySelector<HTMLElement>('.board-slot');
-        const rect = firstSlot?.getBoundingClientRect();
-        const w = rect ? rect.width : 64;
-        const h = rect ? rect.height : 180;
+        const boardEl = this.root.querySelector<HTMLElement>('#restoration-board');
+        const bRect = boardEl?.getBoundingClientRect();
+        const w = bRect ? Math.max(36, Math.round(piece.wFrac * bRect.width)) : 64;
+        const h = bRect ? Math.max(36, Math.round(piece.hFrac * bRect.height)) : 160;
 
         const ghost = document.createElement('div');
         ghost.className = 'drag-ghost';
@@ -2678,7 +3097,7 @@ class ShreddedHistoryApp {
       }
     };
 
-    const onUp = () => {
+    const onUp = (upEv: PointerEvent) => {
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
       window.removeEventListener('pointercancel', onUp);
@@ -2694,11 +3113,25 @@ class ShreddedHistoryApp {
         ds.ghostEl.remove();
       }
 
-      if (ds?.moved && ds.hoveredSlot !== null) {
-        this.attemptPlacePiece(ds.pieceId, ds.hoveredSlot);
-      } else {
-        this.render();
+      if (ds?.moved) {
+        if (ds.hoveredSlot !== null) {
+          this.placeOrSwapOnGrid(ds.pieceId, ds.hoveredSlot);
+          return;
+        }
+        // Check if dragged from board back down into tray!
+        const trayEl = this.root.querySelector<HTMLElement>('#tray-drop-zone');
+        if (trayEl && piece.currentSlot !== null) {
+          const tr = trayEl.getBoundingClientRect();
+          if (upEv.clientY >= tr.top - 10) {
+            piece.currentSlot = null;
+            soundEngine.playPickup();
+            this.persistActiveSession();
+            this.render();
+            return;
+          }
+        }
       }
+      this.render();
     };
 
     window.addEventListener('pointermove', onMove);

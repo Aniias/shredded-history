@@ -24,6 +24,8 @@ export type ThemeMode = 'dark' | 'light';
 
 export type BackgroundAudioMode = 'off' | 'music' | 'ambience';
 
+export type PlayBoardMode = 'grid' | 'freeform';
+
 export type DamageEffect = 'burned' | 'water' | 'dirty' | 'faded';
 
 export interface ShredConfig {
@@ -33,6 +35,8 @@ export interface ShredConfig {
   allowRotation: boolean;
   maxMistakes: number;
   previewSeconds: number;
+  /** Varied strip widths / row heights (narrow, wide, square, rectangular pieces) */
+  irregularCuts?: boolean;
   /** Higher levels hide the 1, 2, 3... slot number guides */
   hideSlotNumbers?: boolean;
   /** Forensic paper damages applied to random shredded pieces in advanced levels */
@@ -128,8 +132,20 @@ export interface ShredPiece {
   dataUrl: string;
   width: number;
   height: number;
+  /** Exact normalized position & size on the 720x960 letter (supports irregular cuts!) */
+  xFrac: number;
+  yFrac: number;
+  wFrac: number;
+  hFrac: number;
   rotation: 0 | 180;
+  /** Locked correctly in its final target position */
   placed: boolean;
+  /** In Grid Mode: slot index where player tentatively placed this piece (null = in tray) */
+  currentSlot: number | null;
+  /** In Freeform Desk Mode: current center X/Y in % of desk surface (0..100) */
+  deskX: number;
+  deskY: number;
+  zIndex: number;
   trayTilt: number;
   /** Visual forensic damage applied to this shred */
   damage?: DamageEffect;
@@ -172,6 +188,7 @@ export interface PlayerState {
   unlimitedLives: boolean;
   soundEnabled: boolean;
   audioMode: BackgroundAudioMode;
+  playMode: PlayBoardMode;
   hapticsEnabled: boolean;
   theme: ThemeMode;
   consentAccepted: boolean;

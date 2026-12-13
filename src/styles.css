@@ -1509,6 +1509,137 @@ body[data-theme='light'] {
   margin-bottom: 12px;
 }
 
+/* ==================== PLAY MODE SWITCH & FREEFORM SCATTERED DESK ==================== */
+.mode-switch-bar {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border-subtle);
+  border-radius: 14px;
+  padding: 5px;
+  margin-bottom: 14px;
+  backdrop-filter: blur(8px);
+}
+
+.board-slot.tentative {
+  border: 1.5px dashed rgba(230, 179, 92, 0.85);
+  cursor: grab;
+  box-shadow: inset 0 0 10px rgba(230, 179, 92, 0.28);
+}
+
+.board-slot.tentative .placed-piece-img {
+  pointer-events: none;
+}
+
+.freeform-stage-wrap {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  overflow: hidden;
+  border-radius: 14px;
+  border: 1px solid var(--border-subtle);
+  background: rgba(10, 8, 6, 0.22);
+  touch-action: none;
+}
+
+.freeform-stage-wrap.zoomed {
+  overflow: auto;
+  touch-action: pan-x pan-y;
+}
+
+.freeform-canvas {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 360px;
+}
+
+.freeform-stage-wrap.zoomed .freeform-canvas {
+  width: 165%;
+  height: 165%;
+  min-height: 580px;
+}
+
+/* Subtle restoration frame in center of open desk (NO internal grid lines!) */
+.freeform-mat {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  height: 70%;
+  aspect-ratio: 3 / 4;
+  max-width: 72%;
+  border: 2px dashed rgba(230, 179, 92, 0.55);
+  border-radius: 8px;
+  background: rgba(20, 15, 11, 0.34);
+  box-shadow: inset 0 0 28px rgba(0, 0, 0, 0.38);
+  pointer-events: none;
+}
+
+.phone-shell[data-theme='light'] .freeform-mat {
+  background: rgba(255, 250, 240, 0.34);
+  border-color: rgba(166, 105, 25, 0.65);
+}
+
+.freeform-mat-label {
+  position: absolute;
+  top: -19px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-family: var(--font-display);
+  font-size: 9.5px;
+  letter-spacing: 0.14em;
+  color: var(--gold-bright);
+  white-space: nowrap;
+  opacity: 0.78;
+}
+
+.freeform-piece {
+  position: absolute;
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+  filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.52));
+  transition: filter 0.15s ease, box-shadow 0.15s ease;
+}
+
+.freeform-piece.dragging {
+  cursor: grabbing;
+  filter: drop-shadow(0 18px 24px rgba(0, 0, 0, 0.75));
+  z-index: 999 !important;
+}
+
+.freeform-piece.selected {
+  outline: 2px solid var(--gold-bright);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+
+.freeform-piece.locked {
+  cursor: default;
+  filter: none;
+  pointer-events: none;
+  z-index: 4 !important;
+}
+
+.freeform-piece img {
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+  display: block;
+  pointer-events: none;
+  transition: transform 0.2s ease;
+}
+
+.freeform-piece.rotated img {
+  transform: rotate(180deg);
+}
+
+.freeform-piece.just-snapped {
+  animation: goldenSnap 0.48s ease-out;
+}
+
 .tray-piece img {
   height: 100%;
   width: auto;

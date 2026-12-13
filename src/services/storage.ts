@@ -16,6 +16,7 @@ export function createDefaultState(): PlayerState {
     unlimitedLives: false,
     soundEnabled: true,
     audioMode: 'music',
+    playMode: 'grid',
     hapticsEnabled: true,
     theme: 'dark',
     consentAccepted: false,

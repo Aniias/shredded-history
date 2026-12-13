@@ -46,73 +46,82 @@ export const CHAPTERS: ChapterMeta[] = [
  *  - Lv 301–400: Master Forensic Archive (Hidden guides + All damages + 1–3 Missing Pieces!)
  */
 export function getShredConfigForLevel(levelNumber: number): ShredConfig {
+  // Varied irregular strip/square/rectangle proportions on alternating & varied levels
+  const irregularCuts = levelNumber >= 2 && levelNumber % 3 !== 1;
+  const withShape = (cfg: ShredConfig): ShredConfig => ({
+    ...cfg,
+    irregularCuts,
+  });
+
   if (levelNumber <= 10) {
-    return { mode: 'strip', cols: 4, rows: 1, allowRotation: false, maxMistakes: 3, previewSeconds: 3 };
+    return withShape({ mode: 'strip', cols: 4, rows: 1, allowRotation: false, maxMistakes: 3, previewSeconds: 3 });
   }
   if (levelNumber <= 25) {
-    return { mode: 'strip', cols: 5, rows: 1, allowRotation: false, maxMistakes: 3, previewSeconds: 3 };
+    return withShape({ mode: 'strip', cols: 5, rows: 1, allowRotation: false, maxMistakes: 3, previewSeconds: 3 });
   }
   if (levelNumber <= 40) {
-    return { mode: 'strip', cols: 6, rows: 1, allowRotation: false, maxMistakes: 3, previewSeconds: 3 };
+    return withShape({ mode: 'strip', cols: 6, rows: 1, allowRotation: false, maxMistakes: 3, previewSeconds: 3 });
   }
   if (levelNumber <= 60) {
-    return { mode: 'rotated-strip', cols: 6, rows: 1, allowRotation: true, maxMistakes: 3, previewSeconds: 3 };
+    return withShape({ mode: 'rotated-strip', cols: 6, rows: 1, allowRotation: true, maxMistakes: 3, previewSeconds: 3 });
   }
   if (levelNumber <= 80) {
-    return { mode: 'strip', cols: 7, rows: 1, allowRotation: false, maxMistakes: 3, previewSeconds: 3 };
+    return withShape({ mode: 'strip', cols: 7, rows: 1, allowRotation: false, maxMistakes: 3, previewSeconds: 3 });
   }
   // === TIER 2: SLOT NUMBERS REMOVED (LV 81+) ===
   if (levelNumber <= 100) {
-    return { mode: 'rotated-strip', cols: 7, rows: 1, allowRotation: true, maxMistakes: 3, previewSeconds: 3, hideSlotNumbers: true };
+    return withShape({ mode: 'rotated-strip', cols: 7, rows: 1, allowRotation: true, maxMistakes: 3, previewSeconds: 3, hideSlotNumbers: true });
   }
   if (levelNumber <= 120) {
-    return { mode: 'cross-cut', cols: 3, rows: 2, allowRotation: false, maxMistakes: 3, previewSeconds: 3.5, hideSlotNumbers: true };
+    return withShape({ mode: 'cross-cut', cols: 3, rows: 2, allowRotation: false, maxMistakes: 3, previewSeconds: 3.5, hideSlotNumbers: true });
   }
   if (levelNumber <= 140) {
-    return { mode: 'cross-cut', cols: 4, rows: 2, allowRotation: false, maxMistakes: 3, previewSeconds: 3.5, hideSlotNumbers: true };
+    return withShape({ mode: 'cross-cut', cols: 4, rows: 2, allowRotation: false, maxMistakes: 3, previewSeconds: 3.5, hideSlotNumbers: true });
   }
   if (levelNumber <= 160) {
-    return levelNumber % 2 === 0
-      ? { mode: 'strip', cols: 8, rows: 1, allowRotation: false, maxMistakes: 3, previewSeconds: 3.5, hideSlotNumbers: true }
-      : { mode: 'cross-cut', cols: 4, rows: 2, allowRotation: true, maxMistakes: 3, previewSeconds: 3.5, hideSlotNumbers: true };
+    return withShape(
+      levelNumber % 2 === 0
+        ? { mode: 'strip', cols: 8, rows: 1, allowRotation: false, maxMistakes: 3, previewSeconds: 3.5, hideSlotNumbers: true }
+        : { mode: 'cross-cut', cols: 4, rows: 2, allowRotation: true, maxMistakes: 3, previewSeconds: 3.5, hideSlotNumbers: true }
+    );
   }
   // === TIER 3: BURNED, WATER, DIRTY, FADED FORENSIC DAMAGES (LV 161–300) ===
   if (levelNumber <= 180) {
-    return { mode: 'rotated-strip', cols: 8, rows: 1, allowRotation: true, maxMistakes: 4, previewSeconds: 3.5, hideSlotNumbers: true, damages: ['burned'] };
+    return withShape({ mode: 'rotated-strip', cols: 8, rows: 1, allowRotation: true, maxMistakes: 4, previewSeconds: 3.5, hideSlotNumbers: true, damages: ['burned'] });
   }
   if (levelNumber <= 200) {
-    return { mode: 'cross-cut', cols: 3, rows: 3, allowRotation: levelNumber > 190, maxMistakes: 4, previewSeconds: 3.5, hideSlotNumbers: true, damages: ['burned'] };
+    return withShape({ mode: 'cross-cut', cols: 3, rows: 3, allowRotation: levelNumber > 190, maxMistakes: 4, previewSeconds: 3.5, hideSlotNumbers: true, damages: ['burned'] });
   }
   // === TIER 3B: BLIND START (NO INTACT PREVIEW) + WATER, DIRTY, FADED (LV 201–300) ===
   if (levelNumber <= 220) {
-    return { mode: 'cross-cut', cols: 4, rows: 3, allowRotation: false, maxMistakes: 4, previewSeconds: 0, hideSlotNumbers: true, skipIntactPreview: true, damages: ['water'] };
+    return withShape({ mode: 'cross-cut', cols: 4, rows: 3, allowRotation: false, maxMistakes: 4, previewSeconds: 0, hideSlotNumbers: true, skipIntactPreview: true, damages: ['water'] });
   }
   if (levelNumber <= 240) {
-    return { mode: 'cross-cut', cols: 4, rows: 3, allowRotation: true, maxMistakes: 4, previewSeconds: 0, hideSlotNumbers: true, skipIntactPreview: true, damages: ['water', 'burned'] };
+    return withShape({ mode: 'cross-cut', cols: 4, rows: 3, allowRotation: true, maxMistakes: 4, previewSeconds: 0, hideSlotNumbers: true, skipIntactPreview: true, damages: ['water', 'burned'] });
   }
   if (levelNumber <= 260) {
-    return { mode: 'strip', cols: 9, rows: 1, allowRotation: levelNumber > 250, maxMistakes: 4, previewSeconds: 0, hideSlotNumbers: true, skipIntactPreview: true, damages: ['dirty'] };
+    return withShape({ mode: 'strip', cols: 9, rows: 1, allowRotation: levelNumber > 250, maxMistakes: 4, previewSeconds: 0, hideSlotNumbers: true, skipIntactPreview: true, damages: ['dirty'] });
   }
   if (levelNumber <= 280) {
-    return { mode: 'rotated-strip', cols: 10, rows: 1, allowRotation: true, maxMistakes: 4, previewSeconds: 0, hideSlotNumbers: true, skipIntactPreview: true, damages: ['dirty', 'water'] };
+    return withShape({ mode: 'rotated-strip', cols: 10, rows: 1, allowRotation: true, maxMistakes: 4, previewSeconds: 0, hideSlotNumbers: true, skipIntactPreview: true, damages: ['dirty', 'water'] });
   }
   if (levelNumber <= 300) {
-    return { mode: 'cross-cut', cols: 5, rows: 3, allowRotation: levelNumber > 290, maxMistakes: 4, previewSeconds: 0, hideSlotNumbers: true, skipIntactPreview: true, damages: ['faded', 'dirty', 'burned'] };
+    return withShape({ mode: 'cross-cut', cols: 5, rows: 3, allowRotation: levelNumber > 290, maxMistakes: 4, previewSeconds: 0, hideSlotNumbers: true, skipIntactPreview: true, damages: ['faded', 'dirty', 'burned'] });
   }
   // === TIER 4: BLIND START + ALL DAMAGES + PERMANENTLY MISSING PIECES (LV 301–400) ===
   if (levelNumber <= 320) {
-    return { mode: 'cross-cut', cols: 4, rows: 4, allowRotation: false, maxMistakes: 5, previewSeconds: 0, hideSlotNumbers: true, skipIntactPreview: true, damages: ['burned', 'water'], missingCount: 1 };
+    return withShape({ mode: 'cross-cut', cols: 4, rows: 4, allowRotation: false, maxMistakes: 5, previewSeconds: 0, hideSlotNumbers: true, skipIntactPreview: true, damages: ['burned', 'water'], missingCount: 1 });
   }
   if (levelNumber <= 340) {
-    return { mode: 'cross-cut', cols: 4, rows: 4, allowRotation: true, maxMistakes: 5, previewSeconds: 0, hideSlotNumbers: true, skipIntactPreview: true, damages: ['water', 'dirty', 'faded'], missingCount: 1 };
+    return withShape({ mode: 'cross-cut', cols: 4, rows: 4, allowRotation: true, maxMistakes: 5, previewSeconds: 0, hideSlotNumbers: true, skipIntactPreview: true, damages: ['water', 'dirty', 'faded'], missingCount: 1 });
   }
   if (levelNumber <= 360) {
-    return { mode: 'cross-cut', cols: 5, rows: 4, allowRotation: false, maxMistakes: 5, previewSeconds: 0, hideSlotNumbers: true, skipIntactPreview: true, damages: ['burned', 'dirty', 'faded'], missingCount: 2 };
+    return withShape({ mode: 'cross-cut', cols: 5, rows: 4, allowRotation: false, maxMistakes: 5, previewSeconds: 0, hideSlotNumbers: true, skipIntactPreview: true, damages: ['burned', 'dirty', 'faded'], missingCount: 2 });
   }
   if (levelNumber <= 380) {
-    return { mode: 'cross-cut', cols: 5, rows: 4, allowRotation: true, maxMistakes: 5, previewSeconds: 0, hideSlotNumbers: true, skipIntactPreview: true, damages: ['burned', 'water', 'dirty', 'faded'], missingCount: 2 };
+    return withShape({ mode: 'cross-cut', cols: 5, rows: 4, allowRotation: true, maxMistakes: 5, previewSeconds: 0, hideSlotNumbers: true, skipIntactPreview: true, damages: ['burned', 'water', 'dirty', 'faded'], missingCount: 2 });
   }
-  return { mode: 'cross-cut', cols: 6, rows: 4, allowRotation: levelNumber > 390, maxMistakes: 6, previewSeconds: 0, hideSlotNumbers: true, skipIntactPreview: true, damages: ['burned', 'water', 'dirty', 'faded'], missingCount: 3 };
+  return withShape({ mode: 'cross-cut', cols: 6, rows: 4, allowRotation: levelNumber > 390, maxMistakes: 6, previewSeconds: 0, hideSlotNumbers: true, skipIntactPreview: true, damages: ['burned', 'water', 'dirty', 'faded'], missingCount: 3 });
 }
 
 // ============================================================================
