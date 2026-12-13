@@ -20,25 +20,31 @@ export const CHAPTERS: ChapterMeta[] = [
   { id: 2, title: 'Paper & Ink', subtitle: '5–6 Vertical Strips • Mixed Papers', badge: 'CH 02', accent: '#b45309', startLevel: 21, endLevel: 40 },
   { id: 3, title: 'Flipped Edges', subtitle: '6 Strips • 180° Rotations Begin', badge: 'CH 03', accent: '#7c3aed', startLevel: 41, endLevel: 60 },
   { id: 4, title: 'City Chronicles', subtitle: '6–7 Strips • Fine Precision', badge: 'CH 04', accent: '#2563eb', startLevel: 61, endLevel: 80 },
-  { id: 5, title: 'The Quiet Desk', subtitle: '7 Flipped Strips • Deep Focus', badge: 'CH 05', accent: '#0d9488', startLevel: 81, endLevel: 100 },
-  { id: 6, title: 'Cross-Cut Awakening', subtitle: '3×2 Cross-Cut Confetti (6 pcs)', badge: 'CH 06', accent: '#059669', startLevel: 101, endLevel: 120 },
-  { id: 7, title: 'Double Blades', subtitle: '4×2 Cross-Cut Grid (8 pcs)', badge: 'CH 07', accent: '#dc2626', startLevel: 121, endLevel: 140 },
-  { id: 8, title: 'Narrow Ribbons', subtitle: '8 Fine Strips & Rotated 4×2', badge: 'CH 08', accent: '#9333ea', startLevel: 141, endLevel: 160 },
-  { id: 9, title: 'Midnight Press', subtitle: '8 Flipped Strips • Newspapers & Notes', badge: 'CH 09', accent: '#1d4ed8', startLevel: 161, endLevel: 180 },
-  { id: 10, title: 'Ninefold Grid', subtitle: '3×3 Cross-Cut Squares (9 pcs)', badge: 'CH 10', accent: '#ca8a04', startLevel: 181, endLevel: 200 },
-  { id: 11, title: 'Twelvefold Archive', subtitle: '4×3 Cross-Cut Grid (12 pcs)', badge: 'CH 11', accent: '#be123c', startLevel: 201, endLevel: 220 },
-  { id: 12, title: 'Inverted Folios', subtitle: '4×3 Rotated Confetti (12 pcs)', badge: 'CH 12', accent: '#6d28d9', startLevel: 221, endLevel: 240 },
-  { id: 13, title: 'Hairline Strips', subtitle: '9 Ultra-Fine Vertical Strips', badge: 'CH 13', accent: '#0f766e', startLevel: 241, endLevel: 260 },
-  { id: 14, title: 'Tenfold Threads', subtitle: '10 Fine Strips • Flipped 180°', badge: 'CH 14', accent: '#c2410c', startLevel: 261, endLevel: 280 },
-  { id: 15, title: 'Master Confetti', subtitle: '5×3 Cross-Cut Matrix (15 pcs)', badge: 'CH 15', accent: '#0369a1', startLevel: 281, endLevel: 300 },
-  { id: 16, title: 'Sixteen Shards', subtitle: '4×4 Cross-Cut Grid (16 pcs)', badge: 'CH 16', accent: '#7e22ce', startLevel: 301, endLevel: 320 },
-  { id: 17, title: 'Rotated Matrix', subtitle: '4×4 Flipped Confetti (16 pcs)', badge: 'CH 17', accent: '#9f1239', startLevel: 321, endLevel: 340 },
-  { id: 18, title: 'Grand Curator', subtitle: '5×4 Cross-Cut Archive (20 pcs)', badge: 'CH 18', accent: '#15803d', startLevel: 341, endLevel: 360 },
-  { id: 19, title: 'Labyrinth of Paper', subtitle: '5×4 Flipped Master Grid (20 pcs)', badge: 'CH 19', accent: '#b45309', startLevel: 361, endLevel: 380 },
-  { id: 20, title: 'Eternal Archive', subtitle: '6×4 Legendary Shreds (24 pcs)', badge: 'CH 20', accent: '#d97706', startLevel: 381, endLevel: 400 },
+  { id: 5, title: 'The Quiet Desk', subtitle: '7 Flipped Strips • No Slot Numbers!', badge: 'CH 05', accent: '#0d9488', startLevel: 81, endLevel: 100 },
+  { id: 6, title: 'Cross-Cut Awakening', subtitle: '3×2 Cross-Cut • Unnumbered Board', badge: 'CH 06', accent: '#059669', startLevel: 101, endLevel: 120 },
+  { id: 7, title: 'Double Blades', subtitle: '4×2 Cross-Cut (8 pcs) • No Guides', badge: 'CH 07', accent: '#dc2626', startLevel: 121, endLevel: 140 },
+  { id: 8, title: 'Narrow Ribbons', subtitle: '8 Fine Strips • Pure Visual Fit', badge: 'CH 08', accent: '#9333ea', startLevel: 141, endLevel: 160 },
+  { id: 9, title: 'Scorched Archive', subtitle: '8 Flipped Strips • 🔥 Burned Pieces', badge: 'CH 09', accent: '#ea580c', startLevel: 161, endLevel: 180 },
+  { id: 10, title: 'Ninefold Embers', subtitle: '3×3 Grid (9 pcs) • 🔥 Burned Edges', badge: 'CH 10', accent: '#ca8a04', startLevel: 181, endLevel: 200 },
+  { id: 11, title: 'Rain-Soaked Vault', subtitle: '4×3 Grid (12 pcs) • 💧 Water Damage', badge: 'CH 11', accent: '#0284c7', startLevel: 201, endLevel: 220 },
+  { id: 12, title: 'Flooded Folios', subtitle: '4×3 Flipped • 💧 Water & 🔥 Burned', badge: 'CH 12', accent: '#6d28d9', startLevel: 221, endLevel: 240 },
+  { id: 13, title: 'Dust & Grime', subtitle: '9 Fine Strips • 🟤 Dirty Smudges', badge: 'CH 13', accent: '#78350f', startLevel: 241, endLevel: 260 },
+  { id: 14, title: 'Stained Threads', subtitle: '10 Flipped Strips • 🟤 Dirty & 💧 Wet', badge: 'CH 14', accent: '#c2410c', startLevel: 261, endLevel: 280 },
+  { id: 15, title: 'Faded Ink', subtitle: '5×3 Grid (15 pcs) • 🌫️ Unreadable Ink', badge: 'CH 15', accent: '#475569', startLevel: 281, endLevel: 300 },
+  { id: 16, title: 'Missing Evidence', subtitle: '4×4 Grid (16 pcs) • ❓ 1 Missing Piece', badge: 'CH 16', accent: '#7e22ce', startLevel: 301, endLevel: 320 },
+  { id: 17, title: 'Lost Fragments', subtitle: '4×4 Flipped • Damaged + 1 Missing', badge: 'CH 17', accent: '#9f1239', startLevel: 321, endLevel: 340 },
+  { id: 18, title: 'Grand Curator', subtitle: '5×4 Grid (20 pcs) • ❓ 2 Missing Pieces', badge: 'CH 18', accent: '#15803d', startLevel: 341, endLevel: 360 },
+  { id: 19, title: 'Labyrinth of Ashes', subtitle: '5×4 Flipped • All Damages + 2 Missing', badge: 'CH 19', accent: '#b45309', startLevel: 361, endLevel: 380 },
+  { id: 20, title: 'Eternal Archive', subtitle: '6×4 Legendary (24 pcs) • 3 Missing!', badge: 'CH 20', accent: '#d97706', startLevel: 381, endLevel: 400 },
 ];
 
-/** Progressive difficulty curve across all 400 levels */
+/**
+ * Progressive 4-Tier Difficulty Curve across all 400 levels:
+ *  - Lv   1–80:  Increasing piece counts (4 -> 7 strips, numbered slot guides ON)
+ *  - Lv  81–160: Slot number guides REMOVED (pure visual alignment) + Cross-cut grids
+ *  - Lv 161–300: Forensic physical damages introduced (Burned -> Water -> Dirty -> Faded)
+ *  - Lv 301–400: Master Forensic Archive (Hidden guides + All damages + 1–3 Missing Pieces!)
+ */
 export function getShredConfigForLevel(levelNumber: number): ShredConfig {
   if (levelNumber <= 10) {
     return { mode: 'strip', cols: 4, rows: 1, allowRotation: false, maxMistakes: 3, previewSeconds: 3 };
@@ -55,54 +61,57 @@ export function getShredConfigForLevel(levelNumber: number): ShredConfig {
   if (levelNumber <= 80) {
     return { mode: 'strip', cols: 7, rows: 1, allowRotation: false, maxMistakes: 3, previewSeconds: 3 };
   }
+  // === TIER 2: SLOT NUMBERS REMOVED (LV 81+) ===
   if (levelNumber <= 100) {
-    return { mode: 'rotated-strip', cols: 7, rows: 1, allowRotation: true, maxMistakes: 3, previewSeconds: 3 };
+    return { mode: 'rotated-strip', cols: 7, rows: 1, allowRotation: true, maxMistakes: 3, previewSeconds: 3, hideSlotNumbers: true };
   }
   if (levelNumber <= 120) {
-    return { mode: 'cross-cut', cols: 3, rows: 2, allowRotation: false, maxMistakes: 3, previewSeconds: 3.5 };
+    return { mode: 'cross-cut', cols: 3, rows: 2, allowRotation: false, maxMistakes: 3, previewSeconds: 3.5, hideSlotNumbers: true };
   }
   if (levelNumber <= 140) {
-    return { mode: 'cross-cut', cols: 4, rows: 2, allowRotation: false, maxMistakes: 3, previewSeconds: 3.5 };
+    return { mode: 'cross-cut', cols: 4, rows: 2, allowRotation: false, maxMistakes: 3, previewSeconds: 3.5, hideSlotNumbers: true };
   }
   if (levelNumber <= 160) {
     return levelNumber % 2 === 0
-      ? { mode: 'strip', cols: 8, rows: 1, allowRotation: false, maxMistakes: 3, previewSeconds: 3.5 }
-      : { mode: 'cross-cut', cols: 4, rows: 2, allowRotation: true, maxMistakes: 3, previewSeconds: 3.5 };
+      ? { mode: 'strip', cols: 8, rows: 1, allowRotation: false, maxMistakes: 3, previewSeconds: 3.5, hideSlotNumbers: true }
+      : { mode: 'cross-cut', cols: 4, rows: 2, allowRotation: true, maxMistakes: 3, previewSeconds: 3.5, hideSlotNumbers: true };
   }
+  // === TIER 3: BURNED, WATER, DIRTY, FADED FORENSIC DAMAGES (LV 161–300) ===
   if (levelNumber <= 180) {
-    return { mode: 'rotated-strip', cols: 8, rows: 1, allowRotation: true, maxMistakes: 4, previewSeconds: 3.5 };
+    return { mode: 'rotated-strip', cols: 8, rows: 1, allowRotation: true, maxMistakes: 4, previewSeconds: 3.5, hideSlotNumbers: true, damages: ['burned'] };
   }
   if (levelNumber <= 200) {
-    return { mode: 'cross-cut', cols: 3, rows: 3, allowRotation: levelNumber > 190, maxMistakes: 4, previewSeconds: 3.5 };
+    return { mode: 'cross-cut', cols: 3, rows: 3, allowRotation: levelNumber > 190, maxMistakes: 4, previewSeconds: 3.5, hideSlotNumbers: true, damages: ['burned'] };
   }
   if (levelNumber <= 220) {
-    return { mode: 'cross-cut', cols: 4, rows: 3, allowRotation: false, maxMistakes: 4, previewSeconds: 4 };
+    return { mode: 'cross-cut', cols: 4, rows: 3, allowRotation: false, maxMistakes: 4, previewSeconds: 4, hideSlotNumbers: true, damages: ['water'] };
   }
   if (levelNumber <= 240) {
-    return { mode: 'cross-cut', cols: 4, rows: 3, allowRotation: true, maxMistakes: 4, previewSeconds: 4 };
+    return { mode: 'cross-cut', cols: 4, rows: 3, allowRotation: true, maxMistakes: 4, previewSeconds: 4, hideSlotNumbers: true, damages: ['water', 'burned'] };
   }
   if (levelNumber <= 260) {
-    return { mode: 'strip', cols: 9, rows: 1, allowRotation: levelNumber > 250, maxMistakes: 4, previewSeconds: 4 };
+    return { mode: 'strip', cols: 9, rows: 1, allowRotation: levelNumber > 250, maxMistakes: 4, previewSeconds: 4, hideSlotNumbers: true, damages: ['dirty'] };
   }
   if (levelNumber <= 280) {
-    return { mode: 'rotated-strip', cols: 10, rows: 1, allowRotation: true, maxMistakes: 4, previewSeconds: 4 };
+    return { mode: 'rotated-strip', cols: 10, rows: 1, allowRotation: true, maxMistakes: 4, previewSeconds: 4, hideSlotNumbers: true, damages: ['dirty', 'water'] };
   }
   if (levelNumber <= 300) {
-    return { mode: 'cross-cut', cols: 5, rows: 3, allowRotation: levelNumber > 290, maxMistakes: 4, previewSeconds: 4 };
+    return { mode: 'cross-cut', cols: 5, rows: 3, allowRotation: levelNumber > 290, maxMistakes: 4, previewSeconds: 4, hideSlotNumbers: true, damages: ['faded', 'dirty', 'burned'] };
   }
+  // === TIER 4: DAMAGED + PERMANENTLY MISSING PIECES (LV 301–400) ===
   if (levelNumber <= 320) {
-    return { mode: 'cross-cut', cols: 4, rows: 4, allowRotation: false, maxMistakes: 5, previewSeconds: 4 };
+    return { mode: 'cross-cut', cols: 4, rows: 4, allowRotation: false, maxMistakes: 5, previewSeconds: 4, hideSlotNumbers: true, damages: ['burned', 'water'], missingCount: 1 };
   }
   if (levelNumber <= 340) {
-    return { mode: 'cross-cut', cols: 4, rows: 4, allowRotation: true, maxMistakes: 5, previewSeconds: 4 };
+    return { mode: 'cross-cut', cols: 4, rows: 4, allowRotation: true, maxMistakes: 5, previewSeconds: 4, hideSlotNumbers: true, damages: ['water', 'dirty', 'faded'], missingCount: 1 };
   }
   if (levelNumber <= 360) {
-    return { mode: 'cross-cut', cols: 5, rows: 4, allowRotation: false, maxMistakes: 5, previewSeconds: 4.5 };
+    return { mode: 'cross-cut', cols: 5, rows: 4, allowRotation: false, maxMistakes: 5, previewSeconds: 4.5, hideSlotNumbers: true, damages: ['burned', 'dirty', 'faded'], missingCount: 2 };
   }
   if (levelNumber <= 380) {
-    return { mode: 'cross-cut', cols: 5, rows: 4, allowRotation: true, maxMistakes: 5, previewSeconds: 4.5 };
+    return { mode: 'cross-cut', cols: 5, rows: 4, allowRotation: true, maxMistakes: 5, previewSeconds: 4.5, hideSlotNumbers: true, damages: ['burned', 'water', 'dirty', 'faded'], missingCount: 2 };
   }
-  return { mode: 'cross-cut', cols: 6, rows: 4, allowRotation: levelNumber > 390, maxMistakes: 6, previewSeconds: 5 };
+  return { mode: 'cross-cut', cols: 6, rows: 4, allowRotation: levelNumber > 390, maxMistakes: 6, previewSeconds: 5, hideSlotNumbers: true, damages: ['burned', 'water', 'dirty', 'faded'], missingCount: 3 };
 }
 
 // ============================================================================

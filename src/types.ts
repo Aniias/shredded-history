@@ -24,6 +24,8 @@ export type ThemeMode = 'dark' | 'light';
 
 export type BackgroundAudioMode = 'off' | 'music' | 'ambience';
 
+export type DamageEffect = 'burned' | 'water' | 'dirty' | 'faded';
+
 export interface ShredConfig {
   mode: ShredMode;
   cols: number;
@@ -31,6 +33,12 @@ export interface ShredConfig {
   allowRotation: boolean;
   maxMistakes: number;
   previewSeconds: number;
+  /** Higher levels hide the 1, 2, 3... slot number guides */
+  hideSlotNumbers?: boolean;
+  /** Forensic paper damages applied to random shredded pieces in advanced levels */
+  damages?: DamageEffect[];
+  /** Number of permanently lost shreds in expert levels (player leaves their slots empty) */
+  missingCount?: number;
 }
 
 export interface ReceiptItem {
@@ -121,6 +129,10 @@ export interface ShredPiece {
   rotation: 0 | 180;
   placed: boolean;
   trayTilt: number;
+  /** Visual forensic damage applied to this shred */
+  damage?: DamageEffect;
+  /** True if this piece was lost in the shredder bin and never appears in tray */
+  isMissing?: boolean;
 }
 
 export interface LevelProgress {

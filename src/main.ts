@@ -25,6 +25,7 @@ import {
 } from './services/storage';
 import {
   BackgroundAudioMode,
+  DamageEffect,
   DocumentCategory,
   HistoricalLetter,
   PaperStyle,
@@ -82,6 +83,12 @@ class ShreddedHistoryApp {
       | 'rotated-6'
       | 'cross-3x2'
       | 'cross-4x3',
+    challengePreset: 'standard' as
+      | 'standard'
+      | 'no-guides'
+      | 'burned-water'
+      | 'dirty-faded'
+      | 'master-missing',
   };
 
   // Drag state
@@ -262,12 +269,43 @@ class ShreddedHistoryApp {
   }
 
   private describeCut(letter: HistoricalLetter): string {
-    const { cols, rows, allowRotation } = letter.shredConfig;
+    const { cols, rows, allowRotation, hideSlotNumbers, damages, missingCount } =
+      letter.shredConfig;
     const total = cols * rows;
-    if (rows > 1) {
-      return `${cols}×${rows} (${total} pcs)${allowRotation ? ' ↻' : ''}`;
+    const base =
+      rows > 1
+        ? `${cols}×${rows} (${total} pcs)${allowRotation ? ' ↻' : ''}`
+        : `${cols} strips${allowRotation ? ' ↻' : ''}`;
+    const flags: string[] = [];
+    if (hideSlotNumbers) flags.push('No #');
+    if (damages && damages.length > 0) {
+      const icons: Record<DamageEffect, string> = {
+        burned: '🔥',
+        water: '💧',
+        dirty: '🟤',
+        faded: '🌫️',
+      };
+      flags.push(damages.map((d) => icons[d]).join(''));
     }
-    return `${cols} strips${allowRotation ? ' ↻' : ''}`;
+    if (missingCount && missingCount > 0) flags.push(`❓-${missingCount}`);
+    return flags.length ? `${base} • ${flags.join(' ')}` : base;
+  }
+
+  private renderForensicPills(letter: HistoricalLetter): string {
+    const { hideSlotNumbers, damages, missingCount } = letter.shredConfig;
+    const pills: string[] = [];
+    if (hideSlotNumbers) pills.push('Blank Board (No Slot #)');
+    if (damages?.includes('burned')) pills.push('🔥 Burned');
+    if (damages?.includes('water')) pills.push('💧 Water-Damaged');
+    if (damages?.includes('dirty')) pills.push('🟤 Dirty');
+    if (damages?.includes('faded')) pills.push('🌫️ Faded Ink');
+    if (missingCount && missingCount > 0) {
+      pills.push(`❓ ${missingCount} Missing ${missingCount === 1 ? 'Piece' : 'Pieces'}`);
+    }
+    if (pills.length === 0) return '';
+    return `<div class="forensic-bar">${pills
+      .map((p) => `<span class="forensic-pill">${p}</span>`)
+      .join('')}</div>`;
   }
 
   // ==================== START & PLAY GAME ====================
@@ -333,7 +371,9 @@ class ShreddedHistoryApp {
       if (!this.activeGame) return;
       this.activeGame.phase = 'reconstruct';
       this.activeGame.startedAt = Date.now();
-      const firstUnplaced = this.activeGame.pieces.find((p) => !p.placed);
+      const firstUnplaced = this.activeGame.pieces.find(
+        (p) => !p.placed && !p.isMissing
+      );
       this.activeGame.selectedPieceId = firstUnplaced?.id ?? null;
       this.render();
     }, 1500);
@@ -379,7 +419,7 @@ class ShreddedHistoryApp {
       this.state.stats.totalShredsPlaced += 1;
       soundEngine.playSnap(game.combo - 1);
 
-      const nextPiece = game.pieces.find((p) => !p.placed);
+      const nextPiece = game.pieces.find((p) => !p.placed && !p.isMissing);
       game.selectedPieceId = nextPiece?.id ?? null;
 
       if (game.combo >= 3) {
@@ -395,7 +435,7 @@ class ShreddedHistoryApp {
         }
       }, 500);
 
-      if (game.pieces.every((p) => p.placed)) {
+      if (game.pieces.every((p) => p.placed || p.isMissing)) {
         this.handleVictory();
       }
       return;
@@ -418,8 +458,11 @@ class ShreddedHistoryApp {
       this.showSecondChanceModal();
     } else {
       const left = game.maxMistakes - game.mistakes;
+      const missingNote = game.letter.shredConfig.missingCount
+        ? ` (${game.letter.shredConfig.missingCount} piece missing!)`
+        : '';
       this.showToast(
-        `Wrong spot — match paper lines & edges (${left} ${left === 1 ? 'try' : 'tries'} left)`
+        `Wrong spot${missingNote} — ${left} ${left === 1 ? 'try' : 'tries'} left`
       );
     }
   }
@@ -433,7 +476,7 @@ class ShreddedHistoryApp {
       return;
     }
 
-    const unplaced = game.pieces.filter((p) => !p.placed);
+    const unplaced = game.pieces.filter((p) => !p.placed && !p.isMissing);
     if (unplaced.length === 0) return;
 
     const target =
@@ -447,12 +490,12 @@ class ShreddedHistoryApp {
     soundEngine.playSnap(game.combo);
     savePlayerState(this.state);
 
-    const next = game.pieces.find((p) => !p.placed);
+    const next = game.pieces.find((p) => !p.placed && !p.isMissing);
     game.selectedPieceId = next?.id ?? null;
     this.showToast('Hint applied — strip snapped into place!');
     this.render();
 
-    if (game.pieces.every((p) => p.placed)) {
+    if (game.pieces.every((p) => p.placed || p.isMissing)) {
       this.handleVictory();
     }
   }
@@ -1196,9 +1239,12 @@ class ShreddedHistoryApp {
     const game = this.activeGame;
     if (!game) return '';
 
-    const { cols, rows, allowRotation } = game.letter.shredConfig;
-    const placedCount = game.pieces.filter((p) => p.placed).length;
+    const { cols, rows, allowRotation, hideSlotNumbers } = game.letter.shredConfig;
+    const survivingPieces = game.pieces.filter((p) => !p.isMissing);
+    const missingTotal = game.pieces.length - survivingPieces.length;
+    const placedCount = survivingPieces.filter((p) => p.placed).length;
     const totalCount = game.pieces.length;
+    const allSolved = survivingPieces.every((p) => p.placed);
     const remainingTries = Math.max(0, game.maxMistakes - game.mistakes);
     const catMeta = CATEGORY_LABELS[game.letter.category];
 
@@ -1209,7 +1255,7 @@ class ShreddedHistoryApp {
             ${game.letter.isCustom ? 'Custom Studio' : `Lv.${game.letter.levelNumber}`} • ${catMeta.icon} ${this.esc(game.letter.title)}
           </div>
           <div class="play-subtitle">
-            ${this.esc(game.letter.author)} • ${placedCount}/${totalCount} pieces
+            ${this.esc(game.letter.author)} • ${placedCount}/${survivingPieces.length} found${missingTotal > 0 ? ` • ❓ ${missingTotal} missing` : ''}
           </div>
         </div>
         <div class="integrity-bar" title="Remaining placement tries">
@@ -1221,6 +1267,7 @@ class ShreddedHistoryApp {
             .join('')}
         </div>
       </div>
+      ${this.renderForensicPills(game.letter)}
     `;
 
     if (game.phase === 'inspect' || game.phase === 'shredding') {
@@ -1274,7 +1321,7 @@ class ShreddedHistoryApp {
       `;
     }
 
-    const unplacedPieces = game.pieces.filter((p) => !p.placed);
+    const unplacedPieces = game.pieces.filter((p) => !p.placed && !p.isMissing);
     const selectedPiece = unplacedPieces.find(
       (p) => p.id === game.selectedPieceId
     );
@@ -1293,16 +1340,23 @@ class ShreddedHistoryApp {
               const placedPiece = game.pieces.find(
                 (p) => p.placed && p.slotIndex === slotIndex
               );
+              const missingSlot =
+                allSolved &&
+                game.pieces.some((p) => p.isMissing && p.slotIndex === slotIndex);
               const isSnapped = game.lastSnappedSlot === slotIndex;
               const isWrong = game.wrongSlot === slotIndex;
               return `
                 <div
-                  class="board-slot ${placedPiece ? 'filled' : ''} ${isSnapped ? 'just-snapped' : ''} ${isWrong ? 'wrong-shake' : ''}"
+                  class="board-slot ${placedPiece ? 'filled' : ''} ${missingSlot ? 'missing-revealed' : ''} ${isSnapped ? 'just-snapped' : ''} ${isWrong ? 'wrong-shake' : ''}"
                   data-slot="${slotIndex}"
                 >
                   ${
                     placedPiece
                       ? `<img class="placed-piece-img" src="${placedPiece.dataUrl}" alt="Restored strip" />`
+                      : missingSlot
+                      ? `<span class="missing-label">LOST</span>`
+                      : hideSlotNumbers
+                      ? ''
                       : `<span class="slot-number">${slotIndex + 1}</span>`
                   }
                 </div>
@@ -1451,6 +1505,17 @@ class ShreddedHistoryApp {
               <option value="cross-4x3" ${this.studioForm.cutPreset === 'cross-4x3' ? 'selected' : ''}>4×3 Cross-Cut (12)</option>
             </select>
           </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="studio-challenge">Forensic Difficulty & Damage</label>
+          <select class="form-select" id="studio-challenge">
+            <option value="standard" ${this.studioForm.challengePreset === 'standard' ? 'selected' : ''}>Standard (Clean + Slot Numbers)</option>
+            <option value="no-guides" ${this.studioForm.challengePreset === 'no-guides' ? 'selected' : ''}>Hard — No Slot Numbers (Blank Board)</option>
+            <option value="burned-water" ${this.studioForm.challengePreset === 'burned-water' ? 'selected' : ''}>Forensic — 🔥 Burned & 💧 Water-Damaged</option>
+            <option value="dirty-faded" ${this.studioForm.challengePreset === 'dirty-faded' ? 'selected' : ''}>Forensic — 🟤 Dirty & 🌫️ Faded Unreadable</option>
+            <option value="master-missing" ${this.studioForm.challengePreset === 'master-missing' ? 'selected' : ''}>Master — All Damages + ❓ 1 Missing Piece!</option>
+          </select>
         </div>
 
         <button class="btn btn-primary btn-full" id="btn-create-and-shred">
@@ -1772,6 +1837,8 @@ class ShreddedHistoryApp {
     const paperEl =
       this.root.querySelector<HTMLSelectElement>('#studio-paper');
     const cutEl = this.root.querySelector<HTMLSelectElement>('#studio-cut');
+    const challengeEl =
+      this.root.querySelector<HTMLSelectElement>('#studio-challenge');
 
     const title = titleEl?.value.trim() || 'Secret Archival Note';
     const author = authorEl?.value.trim() || 'The Archivist';
@@ -1781,10 +1848,20 @@ class ShreddedHistoryApp {
     const paperStyle = (paperEl?.value as PaperStyle) || 'parchment';
     const cutPreset =
       (cutEl?.value as typeof this.studioForm.cutPreset) || 'strip-5';
+    const challengePreset =
+      (challengeEl?.value as typeof this.studioForm.challengePreset) ||
+      'standard';
 
-    this.studioForm = { title, author, body, paperStyle, cutPreset };
+    this.studioForm = {
+      title,
+      author,
+      body,
+      paperStyle,
+      cutPreset,
+      challengePreset,
+    };
 
-    const shredConfig =
+    const baseCut =
       cutPreset === 'strip-4'
         ? { mode: 'strip' as const, cols: 4, rows: 1, allowRotation: false, maxMistakes: 3, previewSeconds: 3 }
         : cutPreset === 'strip-5'
@@ -1796,6 +1873,23 @@ class ShreddedHistoryApp {
         : cutPreset === 'cross-3x2'
         ? { mode: 'cross-cut' as const, cols: 3, rows: 2, allowRotation: false, maxMistakes: 3, previewSeconds: 3 }
         : { mode: 'cross-cut' as const, cols: 4, rows: 3, allowRotation: true, maxMistakes: 4, previewSeconds: 3.5 };
+
+    const challengeExtras =
+      challengePreset === 'no-guides'
+        ? { hideSlotNumbers: true }
+        : challengePreset === 'burned-water'
+        ? { hideSlotNumbers: true, damages: ['burned', 'water'] as DamageEffect[] }
+        : challengePreset === 'dirty-faded'
+        ? { hideSlotNumbers: true, damages: ['dirty', 'faded'] as DamageEffect[] }
+        : challengePreset === 'master-missing'
+        ? {
+            hideSlotNumbers: true,
+            damages: ['burned', 'water', 'dirty', 'faded'] as DamageEffect[],
+            missingCount: 1,
+          }
+        : {};
+
+    const shredConfig = { ...baseCut, ...challengeExtras };
 
     const category: DocumentCategory =
       paperStyle === 'receipt' ||

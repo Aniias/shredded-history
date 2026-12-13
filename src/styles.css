@@ -1127,6 +1127,52 @@ body[data-theme='light'] {
   color: var(--gold-bright);
 }
 
+/* Forensic challenge tags & missing fragment gap */
+.forensic-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.forensic-pill {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(234, 88, 12, 0.16);
+  border: 1px solid rgba(234, 88, 12, 0.4);
+  color: #fdba74;
+}
+
+.phone-shell[data-theme='light'] .forensic-pill {
+  background: rgba(194, 65, 12, 0.12);
+  color: #9a3412;
+  border-color: rgba(194, 65, 12, 0.35);
+}
+
+.board-slot.missing-revealed {
+  background: repeating-linear-gradient(
+    -45deg,
+    rgba(120, 90, 60, 0.12),
+    rgba(120, 90, 60, 0.12) 6px,
+    rgba(0, 0, 0, 0.08) 6px,
+    rgba(0, 0, 0, 0.08) 12px
+  );
+  border: 1px dashed rgba(234, 88, 12, 0.55);
+}
+
+.missing-label {
+  font-family: var(--font-display);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: rgba(234, 88, 12, 0.85);
+  text-align: center;
+  padding: 2px;
+}
+
 .tray-piece img {
   height: 100%;
   width: auto;

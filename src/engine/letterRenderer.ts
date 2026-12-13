@@ -1,4 +1,10 @@
-import { HistoricalLetter, PaperStyle, ShredConfig, ShredPiece } from '../types';
+import {
+  DamageEffect,
+  HistoricalLetter,
+  PaperStyle,
+  ShredConfig,
+  ShredPiece,
+} from '../types';
 
 export const LETTER_WIDTH = 720;
 export const LETTER_HEIGHT = 960;
@@ -1370,22 +1376,138 @@ export function renderLetterToCanvas(letter: HistoricalLetter): HTMLCanvasElemen
 }
 
 /**
+ * Applies realistic forensic physical damage to an individual shredded piece:
+ * burned edges, water-soaked ink bleed, mud/grime smudges, or faded unreadable wash.
+ */
+function applyForensicDamage(
+  pctx: CanvasRenderingContext2D,
+  sw: number,
+  sh: number,
+  damage: DamageEffect,
+  rand: () => number
+): void {
+  pctx.save();
+
+  if (damage === 'burned') {
+    // Charred scorch crescent + warm amber singed halo + ash speckles
+    const cx = rand() > 0.5 ? sw * 0.15 : sw * 0.85;
+    const cy = sh * (0.22 + rand() * 0.55);
+    const radius = Math.min(sw, sh) * (0.58 + rand() * 0.35);
+
+    const scorch = pctx.createRadialGradient(cx, cy, radius * 0.12, cx, cy, radius);
+    scorch.addColorStop(0, 'rgba(18, 10, 6, 0.94)');
+    scorch.addColorStop(0.45, 'rgba(48, 22, 9, 0.82)');
+    scorch.addColorStop(0.74, 'rgba(146, 64, 14, 0.45)');
+    scorch.addColorStop(1, 'rgba(146, 64, 14, 0)');
+    pctx.fillStyle = scorch;
+    pctx.fillRect(0, 0, sw, sh);
+
+    // Ash / soot flecks
+    for (let i = 0; i < 65; i++) {
+      const ax = cx + (rand() - 0.5) * radius * 2.1;
+      const ay = cy + (rand() - 0.5) * radius * 2.1;
+      pctx.fillStyle = `rgba(20, 12, 8, ${0.25 + rand() * 0.45})`;
+      pctx.fillRect(ax, ay, 1.2 + rand() * 2.2, 1.2 + rand() * 2.2);
+    }
+  } else if (damage === 'water') {
+    // Water-damaged puddle + blurred wash + darker dried tide-mark rim
+    const wx = sw * (0.25 + rand() * 0.5);
+    const wy = sh * (0.28 + rand() * 0.44);
+    const rx = Math.max(sw * 0.48, 42);
+    const ry = Math.max(sh * 0.24, 58);
+
+    const wash = pctx.createRadialGradient(wx, wy, 4, wx, wy, Math.max(rx, ry));
+    wash.addColorStop(0, 'rgba(215, 232, 245, 0.62)');
+    wash.addColorStop(0.68, 'rgba(165, 195, 215, 0.46)');
+    wash.addColorStop(0.88, 'rgba(72, 102, 128, 0.42)');
+    wash.addColorStop(1, 'rgba(72, 102, 128, 0)');
+    pctx.fillStyle = wash;
+    pctx.fillRect(0, 0, sw, sh);
+
+    // Organic dried water tide-ring outline
+    pctx.strokeStyle = 'rgba(74, 98, 118, 0.36)';
+    pctx.lineWidth = 2.4;
+    pctx.beginPath();
+    pctx.ellipse(wx, wy, rx * 0.78, ry * 0.78, (rand() - 0.5) * 0.5, 0, Math.PI * 2);
+    pctx.stroke();
+  } else if (damage === 'dirty') {
+    // Mud, oil & grime smudges + fingerprint-like streaks
+    for (let s = 0; s < 4; s++) {
+      const dx = sw * (0.15 + rand() * 0.7);
+      const dy = sh * (0.15 + rand() * 0.7);
+      const dr = Math.min(sw, sh) * (0.35 + rand() * 0.4);
+      const grime = pctx.createRadialGradient(dx, dy, 2, dx, dy, dr);
+      grime.addColorStop(0, 'rgba(66, 44, 24, 0.68)');
+      grime.addColorStop(0.6, 'rgba(92, 66, 38, 0.42)');
+      grime.addColorStop(1, 'rgba(92, 66, 38, 0)');
+      pctx.fillStyle = grime;
+      pctx.fillRect(0, 0, sw, sh);
+    }
+    for (let i = 0; i < 95; i++) {
+      pctx.fillStyle = `rgba(54, 36, 18, ${0.18 + rand() * 0.4})`;
+      pctx.fillRect(rand() * sw, rand() * sh, 1 + rand() * 2.8, 1 + rand() * 2.8);
+    }
+  } else if (damage === 'faded') {
+    // Sun-bleached / unreadable faded ink veil across center band
+    const fy = sh * (0.18 + rand() * 0.25);
+    const fh = sh * 0.52;
+    const fadeGrad = pctx.createLinearGradient(0, fy, 0, fy + fh);
+    fadeGrad.addColorStop(0, 'rgba(244, 238, 224, 0.08)');
+    fadeGrad.addColorStop(0.28, 'rgba(244, 238, 224, 0.80)');
+    fadeGrad.addColorStop(0.72, 'rgba(244, 238, 224, 0.82)');
+    fadeGrad.addColorStop(1, 'rgba(244, 238, 224, 0.10)');
+    pctx.fillStyle = fadeGrad;
+    pctx.fillRect(0, fy, sw, fh);
+  }
+
+  pctx.restore();
+}
+
+/**
  * Step 2: Realistic Mechanical Paper Shredder Engine.
  * Slices the intact document into jagged, organic micro-serrated strips or cross-cut pieces
- * with authentic torn-cellulose edge highlights and bevel shadows.
+ * with authentic torn-cellulose edge highlights, optional forensic damage, and missing pieces.
  */
 export function shredLetterCanvas(
   sourceCanvas: HTMLCanvasElement,
   config: ShredConfig,
   seedKey: string
 ): ShredPiece[] {
-  const { cols, rows, allowRotation } = config;
+  const { cols, rows, allowRotation, damages = [], missingCount = 0 } = config;
   const pieceW = Math.floor(sourceCanvas.width / cols);
   const pieceH = Math.floor(sourceCanvas.height / rows);
   const rand = mulberry32(hashString(seedKey + '-shred'));
 
-  const pieces: ShredPiece[] = [];
   const total = cols * rows;
+
+  // Choose which slot indices are permanently missing (lost in shredder bin)
+  const missingSet = new Set<number>();
+  const safeMissingCount = Math.min(missingCount, Math.max(0, total - 3));
+  while (missingSet.size < safeMissingCount) {
+    const pick = Math.floor(rand() * total);
+    missingSet.add(pick);
+  }
+
+  // Choose damaged pieces (~35–45% of surviving pieces when damages are enabled)
+  const damageMap = new Map<number, DamageEffect>();
+  if (damages.length > 0) {
+    const survivingSlots = Array.from({ length: total }, (_, i) => i).filter(
+      (i) => !missingSet.has(i)
+    );
+    const targetDamaged = Math.max(
+      2,
+      Math.min(survivingSlots.length - 1, Math.round(survivingSlots.length * 0.42))
+    );
+    for (let i = survivingSlots.length - 1; i > 0; i--) {
+      const j = Math.floor(rand() * (i + 1));
+      [survivingSlots[i], survivingSlots[j]] = [survivingSlots[j], survivingSlots[i]];
+    }
+    for (let k = 0; k < targetDamaged; k++) {
+      damageMap.set(survivingSlots[k], damages[k % damages.length]);
+    }
+  }
+
+  const pieces: ShredPiece[] = [];
 
   for (let row = 0; row < rows; row++) {
     for (let col = 0; col < cols; col++) {
@@ -1446,6 +1568,11 @@ export function shredLetterCanvas(
 
       pctx.drawImage(sourceCanvas, sx, sy, sw, sh, 0, 0, sw, sh);
 
+      const pieceDamage = damageMap.get(slotIndex);
+      if (pieceDamage) {
+        applyForensicDamage(pctx, sw, sh, pieceDamage, rand);
+      }
+
       // Subtle paper thickness & torn fiber edge lighting
       pctx.strokeStyle = 'rgba(255, 253, 246, 0.72)';
       pctx.lineWidth = 2.2;
@@ -1456,7 +1583,8 @@ export function shredLetterCanvas(
       pctx.stroke();
       pctx.restore();
 
-      const shouldFlip = allowRotation && rand() > 0.45;
+      const isMissing = missingSet.has(slotIndex);
+      const shouldFlip = !isMissing && allowRotation && rand() > 0.45;
       pieces.push({
         id: `piece-${row}-${col}`,
         col,
@@ -1468,17 +1596,20 @@ export function shredLetterCanvas(
         rotation: shouldFlip ? 180 : 0,
         placed: false,
         trayTilt: (rand() - 0.5) * 4.8,
+        damage: pieceDamage,
+        isMissing,
       });
     }
   }
 
+  const playable = pieces.filter((p) => !p.isMissing);
   if (
     allowRotation &&
-    pieces.filter((p) => p.rotation === 180).length < 2 &&
-    total >= 4
+    playable.filter((p) => p.rotation === 180).length < 2 &&
+    playable.length >= 4
   ) {
-    pieces[1].rotation = 180;
-    pieces[Math.min(3, total - 1)].rotation = 180;
+    playable[1].rotation = 180;
+    playable[Math.min(3, playable.length - 1)].rotation = 180;
   }
 
   for (let i = pieces.length - 1; i > 0; i--) {
