@@ -19,6 +19,8 @@ class SoundEngine {
   private bgTimer: number | null = null;
   private bgMaster: GainNode | null = null;
   private activeSources: AudioBufferSourceNode[] = [];
+  private ambientAudioEl: HTMLAudioElement | null = null;
+  private ambientFadeTimer: number | null = null;
   private chordStep = 0;
 
   private ensureContext(force = false): AudioContext | null {
@@ -83,7 +85,11 @@ class SoundEngine {
 
   /** Automatically adapt ambient environment when player switches document category */
   public setAmbienceScene(scene: DocumentCategory): void {
-    if (this.currentScene === scene && this.audioMode === 'ambience' && this.bgMaster) {
+    if (
+      this.currentScene === scene &&
+      this.audioMode === 'ambience' &&
+      (this.ambientAudioEl || this.bgMaster)
+    ) {
       return;
     }
     this.currentScene = scene;
@@ -97,6 +103,19 @@ class SoundEngine {
     if (this.bgTimer !== null) {
       window.clearInterval(this.bgTimer);
       this.bgTimer = null;
+    }
+    if (this.ambientFadeTimer !== null) {
+      window.clearInterval(this.ambientFadeTimer);
+      this.ambientFadeTimer = null;
+    }
+    if (this.ambientAudioEl) {
+      try {
+        this.ambientAudioEl.pause();
+        this.ambientAudioEl.src = '';
+      } catch {
+        // Ignore
+      }
+      this.ambientAudioEl = null;
     }
     for (const src of this.activeSources) {
       try {
@@ -180,15 +199,60 @@ class SoundEngine {
   }
 
   /**
-   * Context-aware everyday environment soundscapes:
-   *  - historical: Quiet antique library + distant soft rain + subtle grandfather clock tick
-   *  - receipt: Cozy neighborhood café/bakery murmur + soft ceramic cup clinks
-   *  - shopping-list: Sunny morning home/market breeze + soft distant life rustle
-   *  - study-notes: Steady rain on campus library window + quiet study room tone
-   *  - newspaper: Morning city veranda rain + rhythmic antique press-room clock
-   *  - modern-letter: Soft golden-hour breeze + hushed distant courtyard chatter
+   * Plays genuine Public Domain real-world field recordings matched to each document type:
+   *  - historical:    ./audio/ambience/historical.ogg    (Rain on wooden veranda)
+   *  - receipt:       ./audio/ambience/receipt.ogg       (Real restaurant/cafe chatter & cups)
+   *  - shopping-list: ./audio/ambience/shopping-list.ogg (Real shopping mall crowd & footsteps)
+   *  - study-notes:   ./audio/ambience/study-notes.ogg   (Real rain tapping against window)
+   *  - newspaper:     ./audio/ambience/newspaper.ogg     (Real city rain & footsteps)
+   *  - modern-letter: ./audio/ambience/modern-letter.ogg (Real gentle breeze & birdsong)
+   * Falls back seamlessly to Web Audio synthesis if audio playback is unavailable.
    */
   private startEnvironmentAmbience(scene: DocumentCategory): void {
+    const trackUrl = `./audio/ambience/${scene}.ogg`;
+    const targetVolume =
+      scene === 'receipt' || scene === 'shopping-list' ? 0.42 : 0.48;
+
+    const audio = new Audio(trackUrl);
+    audio.loop = true;
+    audio.volume = 0.02;
+    this.ambientAudioEl = audio;
+
+    audio
+      .play()
+      .then(() => {
+        if (this.ambientAudioEl !== audio || this.audioMode !== 'ambience') {
+          audio.pause();
+          return;
+        }
+        // Smooth gentle fade-in over ~1.4 seconds
+        this.ambientFadeTimer = window.setInterval(() => {
+          if (!this.ambientAudioEl || this.ambientAudioEl !== audio) {
+            if (this.ambientFadeTimer !== null) {
+              window.clearInterval(this.ambientFadeTimer);
+              this.ambientFadeTimer = null;
+            }
+            return;
+          }
+          const nextVol = Math.min(targetVolume, audio.volume + 0.04);
+          audio.volume = nextVol;
+          if (nextVol >= targetVolume && this.ambientFadeTimer !== null) {
+            window.clearInterval(this.ambientFadeTimer);
+            this.ambientFadeTimer = null;
+          }
+        }, 120);
+      })
+      .catch(() => {
+        if (this.ambientAudioEl === audio) {
+          this.ambientAudioEl = null;
+        }
+        if (this.audioMode === 'ambience') {
+          this.startProceduralFallbackAmbience(scene);
+        }
+      });
+  }
+
+  private startProceduralFallbackAmbience(scene: DocumentCategory): void {
     const ctx = this.ensureContext(true);
     if (!ctx) return;
 
