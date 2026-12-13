@@ -24,6 +24,7 @@ import {
   savePlayerState,
 } from './services/storage';
 import {
+  BackgroundAudioMode,
   DocumentCategory,
   HistoricalLetter,
   PaperStyle,
@@ -166,18 +167,36 @@ class ShreddedHistoryApp {
     this.render();
   }
 
-  private toggleMusic(): void {
-    if (soundEngine.musicEnabled) {
-      soundEngine.stopAmbientMusic();
-      this.state.musicEnabled = false;
-      this.showToast('Focus Ambient Music paused', 1500);
-    } else {
-      soundEngine.startAmbientMusic();
-      this.state.musicEnabled = true;
-      this.showToast('Relaxing Focus Music playing ♪', 1700);
-    }
+  private setAudioMode(mode: BackgroundAudioMode): void {
+    const activeScene = this.activeGame?.letter.category ?? 'historical';
+    this.state.audioMode = mode;
+    soundEngine.setBackgroundAudioMode(mode, activeScene);
     savePlayerState(this.state);
+
+    const sceneNames: Record<DocumentCategory, string> = {
+      historical: 'Quiet Antique Library',
+      receipt: 'Cozy Café & Bakery',
+      'shopping-list': 'Morning Kitchen & Market',
+      'study-notes': 'Rainy Study Hall',
+      newspaper: 'Rainy Morning Newsroom',
+      'modern-letter': 'Afternoon Courtyard Breeze',
+    };
+
+    if (mode === 'ambience') {
+      this.showToast(`🌿 Ambience: ${sceneNames[activeScene]}`, 2000);
+    } else if (mode === 'music') {
+      this.showToast('🎵 Calming Focus Music On', 1700);
+    } else {
+      this.showToast('🔇 Background Audio: Off', 1500);
+    }
     this.render();
+  }
+
+  private cycleAudioMode(): void {
+    const order: BackgroundAudioMode[] = ['ambience', 'music', 'off'];
+    const idx = order.indexOf(this.state.audioMode);
+    const next = order[(idx + 1) % order.length];
+    this.setAudioMode(next);
   }
 
   private getOrRenderLetterUrl(letter: HistoricalLetter): string {
@@ -299,6 +318,7 @@ class ShreddedHistoryApp {
       secondChanceUsed: false,
     };
 
+    soundEngine.setAmbienceScene(letter.category);
     this.screen = 'play';
     this.render();
   }
@@ -937,8 +957,8 @@ class ShreddedHistoryApp {
               <span class="coin-badge">G</span>
               <span>${this.state.coins}</span>
             </button>
-            <button class="icon-btn ${soundEngine.musicEnabled ? 'active-toggle' : ''}" id="btn-toggle-music" title="Relaxing Focus Music">
-              🎵
+            <button class="icon-btn ${this.state.audioMode !== 'off' ? 'active-toggle' : ''}" id="btn-audio-mode" title="Background Audio: Ambience / Music / Off">
+              ${this.state.audioMode === 'ambience' ? '🌿' : this.state.audioMode === 'music' ? '🎵' : '🔕'}
             </button>
             <button class="icon-btn" id="btn-toggle-theme" title="Switch Dark / Light Theme">
               ${this.state.theme === 'dark' ? '☀️' : '🌙'}
@@ -1055,6 +1075,18 @@ class ShreddedHistoryApp {
         </div>
       </div>
 
+      <div class="audio-mode-bar" role="group" aria-label="Background Audio Mode">
+        <button class="audio-mode-btn ${this.state.audioMode === 'ambience' ? 'active' : ''}" data-set-audio="ambience">
+          🌿 Ambience
+        </button>
+        <button class="audio-mode-btn ${this.state.audioMode === 'music' ? 'active' : ''}" data-set-audio="music">
+          🎵 Music
+        </button>
+        <button class="audio-mode-btn ${this.state.audioMode === 'off' ? 'active' : ''}" data-set-audio="off">
+          🔇 Off
+        </button>
+      </div>
+
       <div class="feature-grid">
         <button class="feature-card" data-nav="archive">
           <div class="feature-icon">🏛️</div>
@@ -1069,7 +1101,7 @@ class ShreddedHistoryApp {
       </div>
 
       <div class="policy-footer">
-        Tap <strong>🎵</strong> for calming focus ambient music • Tap <strong>${this.state.theme === 'dark' ? '☀️' : '🌙'}</strong> to switch Light/Dark studio theme.
+        Choose <strong>🌿 Ambience</strong> (adapts to every paper!), <strong>🎵 Music</strong>, or <strong>🔇 Off</strong> • Tap <strong>${this.state.theme === 'dark' ? '☀️' : '🌙'}</strong> to switch Light/Dark studio theme.
       </div>
     `;
   }
@@ -1507,8 +1539,17 @@ class ShreddedHistoryApp {
       ?.addEventListener('click', () => this.navigate('shop'));
 
     this.root
-      .querySelector('#btn-toggle-music')
-      ?.addEventListener('click', () => this.toggleMusic());
+      .querySelector('#btn-audio-mode')
+      ?.addEventListener('click', () => this.cycleAudioMode());
+
+    this.root
+      .querySelectorAll<HTMLElement>('[data-set-audio]')
+      .forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const mode = btn.dataset.setAudio as BackgroundAudioMode;
+          if (mode) this.setAudioMode(mode);
+        });
+      });
 
     this.root
       .querySelector('#btn-toggle-theme')

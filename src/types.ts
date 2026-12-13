@@ -22,6 +22,8 @@ export type ShredMode = 'strip' | 'rotated-strip' | 'cross-cut';
 
 export type ThemeMode = 'dark' | 'light';
 
+export type BackgroundAudioMode = 'off' | 'music' | 'ambience';
+
 export interface ShredConfig {
   mode: ShredMode;
   cols: number;
@@ -137,7 +139,7 @@ export interface PlayerState {
   removeAds: boolean;
   unlimitedLives: boolean;
   soundEnabled: boolean;
-  musicEnabled: boolean;
+  audioMode: BackgroundAudioMode;
   hapticsEnabled: boolean;
   theme: ThemeMode;
   consentAccepted: boolean;

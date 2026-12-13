@@ -20,6 +20,7 @@ Built with **TypeScript + HTML5 Canvas + Vite + Capacitor Android**, designed fr
 - [Game Design Document](docs/GAME_DESIGN_DOCUMENT.md)
 - [Google Play Store Compliance Checklist](docs/GOOGLE_PLAY_COMPLIANCE.md)
 - [Relaxing Focus & Stress-Relief Music Prompts](docs/MUSIC_PROMPTS.md)
+- [Everyday Ambience & Background People Sound Prompts](docs/AMBIENCE_PROMPTS.md)
 - [Privacy Policy Template](docs/PRIVACY_POLICY.md)
 - [GitHub Actions Android APK Build Template](docs/android-build.workflow.yml)
 
