@@ -26,10 +26,10 @@
 
         </activity>
 
-        <!-- Google AdMob App ID (Official Test ID - replace with your Play AdMob App ID before release) -->
+        <!-- Google AdMob Production App ID (Shredded History Android) -->
         <meta-data
             android:name="com.google.android.gms.ads.APPLICATION_ID"
-            android:value="ca-app-pub-3940256099942544~3347511713" />
+            android:value="ca-app-pub-4219497609595666~5191219989" />
 
         <provider
             android:name="androidx.core.content.FileProvider"

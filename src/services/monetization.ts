@@ -11,18 +11,26 @@ import {
 import { RewardType, ShopProduct } from '../types';
 
 /**
- * Official Google AdMob Android TEST Ad Unit IDs.
- * IMPORTANT (Google Play Policy): Always keep test IDs during development.
- * Replace via Vite env vars (VITE_ADMOB_*) ONLY for production release builds.
+ * Google AdMob Configuration (Shredded History — Android).
+ * - Development (`npm run dev` or VITE_ADMOB_TEST_MODE=true): uses official Google Test IDs
+ *   so developer testing never triggers AdMob invalid-traffic flags.
+ * - Production (`npm run build` for Google Play release): automatically uses your live
+ *   AdMob App & Ad Unit IDs.
  */
+const USE_TEST_ADS =
+  !import.meta.env.PROD || import.meta.env.VITE_ADMOB_TEST_MODE === 'true';
+
 export const ADMOB_CONFIG = {
-  isTesting: import.meta.env.VITE_ADMOB_PRODUCTION !== 'true',
-  interstitialId:
-    import.meta.env.VITE_ADMOB_INTERSTITIAL_ID ||
-    'ca-app-pub-3940256099942544/1033173712',
-  rewardedId:
-    import.meta.env.VITE_ADMOB_REWARDED_ID ||
-    'ca-app-pub-3940256099942544/5224354917',
+  isTesting: USE_TEST_ADS,
+  appId: 'ca-app-pub-4219497609595666~5191219989',
+  interstitialId: USE_TEST_ADS
+    ? 'ca-app-pub-3940256099942544/1033173712'
+    : import.meta.env.VITE_ADMOB_INTERSTITIAL_ID ||
+      'ca-app-pub-4219497609595666/2457245439',
+  rewardedId: USE_TEST_ADS
+    ? 'ca-app-pub-3940256099942544/5224354917'
+    : import.meta.env.VITE_ADMOB_REWARDED_ID ||
+      'ca-app-pub-4219497609595666/9022653788',
   /** Minimum 3 minutes between interstitials to comply with Better Ads Standards */
   interstitialCooldownMs: 180_000,
 };
