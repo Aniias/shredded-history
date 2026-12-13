@@ -31,6 +31,7 @@ import {
   PaperStyle,
   PlayerState,
   RewardType,
+  SavedGameSession,
   ScreenId,
   ShopProduct,
   ShredPiece,
@@ -41,6 +42,7 @@ type PlayPhase = 'inspect' | 'shredding' | 'reconstruct';
 interface ActiveGame {
   letter: HistoricalLetter;
   intactDataUrl: string;
+  shredSeed: string;
   pieces: ShredPiece[];
   phase: PlayPhase;
   selectedPieceId: string | null;
@@ -48,6 +50,7 @@ interface ActiveGame {
   maxMistakes: number;
   combo: number;
   startedAt: number;
+  accumulatedSec: number;
   freePeeksLeft: number;
   isPeeking: boolean;
   lastSnappedSlot: number | null;
@@ -131,6 +134,7 @@ class ShreddedHistoryApp {
 
   public async init(): Promise<void> {
     this.state = await loadPlayerState();
+    this.selectedChapterId = this.state.lastChapterId || 1;
     soundEngine.soundEnabled = this.state.soundEnabled;
     soundEngine.hapticsEnabled = this.state.hapticsEnabled;
     this.applyThemeToDocument();
@@ -144,7 +148,24 @@ class ShreddedHistoryApp {
 
     await monetizationService.initialize();
 
+    // Flush active level progress whenever app goes to background or tab closes
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden && this.activeGame) {
+        this.persistActiveSession();
+      }
+    });
+    window.addEventListener('beforeunload', () => {
+      if (this.activeGame) {
+        this.persistActiveSession();
+      }
+    });
+
     if (Capacitor.isNativePlatform()) {
+      App.addListener('appStateChange', ({ isActive }) => {
+        if (!isActive && this.activeGame) {
+          this.persistActiveSession();
+        }
+      }).catch(() => {});
       App.addListener('backButton', () => {
         if (this.modalHtml) {
           this.closeModal();
@@ -172,6 +193,21 @@ class ShreddedHistoryApp {
     if (!this.showSplash) return;
     this.showSplash = false;
     soundEngine.playClick();
+
+    // If player left mid-level, jump straight back to their exact saved board!
+    if (this.state.savedSession && this.state.consentAccepted) {
+      const resumed = this.resumeSavedSession(false);
+      if (resumed) {
+        if (this.state.audioMode !== 'off') {
+          soundEngine.setBackgroundAudioMode(
+            this.state.audioMode,
+            this.activeGame?.letter.category ?? 'historical'
+          );
+        }
+        return;
+      }
+    }
+
     if (this.state.audioMode !== 'off') {
       soundEngine.setBackgroundAudioMode(
         this.state.audioMode,
@@ -183,6 +219,135 @@ class ShreddedHistoryApp {
     } else {
       this.render();
     }
+  }
+
+  /** Saves a lightweight deterministic snapshot of the active puzzle board */
+  private persistActiveSession(): void {
+    const game = this.activeGame;
+    if (!game) return;
+    const surviving = game.pieces.filter((p) => !p.isMissing);
+    if (surviving.every((p) => p.placed)) {
+      this.state.savedSession = null;
+      savePlayerState(this.state);
+      return;
+    }
+
+    const rotations: Record<string, 0 | 180> = {};
+    for (const p of game.pieces) {
+      if (!p.placed && !p.isMissing) {
+        rotations[p.id] = p.rotation;
+      }
+    }
+
+    const elapsedSec =
+      game.accumulatedSec +
+      (game.phase === 'reconstruct'
+        ? Math.max(0, Math.round((Date.now() - game.startedAt) / 1000))
+        : 0);
+
+    const snapshot: SavedGameSession = {
+      letterId: game.letter.id,
+      levelNumber: game.letter.levelNumber,
+      customLetter: game.letter.isCustom ? game.letter : undefined,
+      shredSeed: game.shredSeed,
+      phase: game.phase === 'shredding' ? 'reconstruct' : game.phase,
+      placedSlotIndices: game.pieces
+        .filter((p) => p.placed)
+        .map((p) => p.slotIndex),
+      rotations,
+      mistakes: game.mistakes,
+      maxMistakes: game.maxMistakes,
+      combo: game.combo,
+      elapsedSec,
+      freePeeksLeft: game.freePeeksLeft,
+      secondChanceUsed: game.secondChanceUsed,
+      savedAt: Date.now(),
+    };
+
+    this.state.savedSession = snapshot;
+    if (!game.letter.isCustom) {
+      this.state.lastPlayedLevelNumber = game.letter.levelNumber;
+      this.state.lastChapterId = game.letter.chapter;
+    }
+    savePlayerState(this.state);
+  }
+
+  /** Restores an interrupted mid-level puzzle exactly as the player left it */
+  private resumeSavedSession(playClickSfx = true): boolean {
+    const session = this.state.savedSession;
+    if (!session) return false;
+
+    const letter =
+      session.customLetter ??
+      HISTORICAL_LETTERS.find((l) => l.id === session.letterId);
+    if (!letter) {
+      this.state.savedSession = null;
+      savePlayerState(this.state);
+      return false;
+    }
+
+    if (playClickSfx) soundEngine.playClick();
+
+    const canvas = renderLetterToCanvas(letter);
+    const intactDataUrl = canvas.toDataURL('image/png');
+    if (!letter.isCustom) {
+      this.letterPreviewCache.set(letter.id, intactDataUrl);
+    }
+
+    const pieces = shredLetterCanvas(
+      canvas,
+      letter.shredConfig,
+      session.shredSeed
+    );
+
+    const placedSet = new Set(session.placedSlotIndices);
+    for (const p of pieces) {
+      if (placedSet.has(p.slotIndex) && !p.isMissing) {
+        p.placed = true;
+        p.rotation = 0;
+      } else if (session.rotations[p.id] !== undefined) {
+        p.rotation = session.rotations[p.id];
+      }
+    }
+
+    const firstUnplaced = pieces.find((p) => !p.placed && !p.isMissing);
+    const phase: PlayPhase = letter.shredConfig.skipIntactPreview
+      ? 'reconstruct'
+      : session.phase;
+
+    this.activeGame = {
+      letter,
+      intactDataUrl,
+      shredSeed: session.shredSeed,
+      pieces,
+      phase,
+      selectedPieceId: phase === 'reconstruct' ? firstUnplaced?.id ?? null : null,
+      mistakes: session.mistakes,
+      maxMistakes: session.maxMistakes,
+      combo: session.combo,
+      startedAt: Date.now(),
+      accumulatedSec: session.elapsedSec,
+      freePeeksLeft: session.freePeeksLeft,
+      isPeeking: false,
+      lastSnappedSlot: null,
+      wrongSlot: null,
+      secondChanceUsed: session.secondChanceUsed,
+    };
+
+    if (!letter.isCustom) {
+      this.selectedChapterId = letter.chapter;
+    }
+    soundEngine.setAmbienceScene(letter.category);
+    this.screen = 'play';
+    const restoredCount = session.placedSlotIndices.length;
+    this.showToast(
+      restoredCount > 0
+        ? `Resumed Lv.${letter.levelNumber} (${restoredCount} pieces saved ✓)`
+        : `Resumed Lv.${letter.levelNumber} ✓`,
+      2200
+    );
+    this.render();
+    return true;
   }
 
   private applyThemeToDocument(): void {
@@ -271,6 +436,9 @@ class ShreddedHistoryApp {
 
   private navigate(screen: ScreenId): void {
     soundEngine.playClick();
+    if (this.screen === 'play' && screen !== 'play' && this.activeGame) {
+      this.persistActiveSession();
+    }
     this.screen = screen;
     if (screen !== 'play') {
       this.activeGame = null;
@@ -379,12 +547,12 @@ class ShreddedHistoryApp {
     const intactDataUrl = canvas.toDataURL('image/png');
     if (!letter.isCustom) {
       this.letterPreviewCache.set(letter.id, intactDataUrl);
+      this.state.lastPlayedLevelNumber = letter.levelNumber;
+      this.state.lastChapterId = letter.chapter;
+      this.selectedChapterId = letter.chapter;
     }
-    const pieces = shredLetterCanvas(
-      canvas,
-      letter.shredConfig,
-      `${letter.id}-${Date.now()}`
-    );
+    const shredSeed = `${letter.id}-${Date.now()}`;
+    const pieces = shredLetterCanvas(canvas, letter.shredConfig, shredSeed);
 
     const blindStart = Boolean(letter.shredConfig.skipIntactPreview);
     const firstPlayable = pieces.find((p) => !p.isMissing);
@@ -392,6 +560,7 @@ class ShreddedHistoryApp {
     this.activeGame = {
       letter,
       intactDataUrl,
+      shredSeed,
       pieces,
       phase: blindStart ? 'reconstruct' : 'inspect',
       selectedPieceId: blindStart ? firstPlayable?.id ?? null : null,
@@ -399,6 +568,7 @@ class ShreddedHistoryApp {
       maxMistakes: letter.shredConfig.maxMistakes,
       combo: 0,
       startedAt: Date.now(),
+      accumulatedSec: 0,
       freePeeksLeft: blindStart ? 0 : 1,
       isPeeking: false,
       lastSnappedSlot: null,
@@ -406,6 +576,7 @@ class ShreddedHistoryApp {
       secondChanceUsed: false,
     };
 
+    this.persistActiveSession();
     soundEngine.setAmbienceScene(letter.category);
     this.screen = 'play';
     if (blindStart) {
@@ -429,6 +600,7 @@ class ShreddedHistoryApp {
         (p) => !p.placed && !p.isMissing
       );
       this.activeGame.selectedPieceId = firstUnplaced?.id ?? null;
+      this.persistActiveSession();
       this.render();
     }, 1500);
   }
@@ -439,6 +611,7 @@ class ShreddedHistoryApp {
     if (!piece || piece.placed) return;
     piece.rotation = piece.rotation === 0 ? 180 : 0;
     soundEngine.playRotate();
+    this.persistActiveSession();
     this.render();
   }
 
@@ -491,6 +664,8 @@ class ShreddedHistoryApp {
 
       if (game.pieces.every((p) => p.placed || p.isMissing)) {
         this.handleVictory();
+      } else {
+        this.persistActiveSession();
       }
       return;
     }
@@ -499,6 +674,7 @@ class ShreddedHistoryApp {
     game.mistakes += 1;
     game.wrongSlot = slotIndex;
     soundEngine.playWrong();
+    this.persistActiveSession();
     this.render();
 
     window.setTimeout(() => {
@@ -551,6 +727,8 @@ class ShreddedHistoryApp {
 
     if (game.pieces.every((p) => p.placed || p.isMissing)) {
       this.handleVictory();
+    } else {
+      this.persistActiveSession();
     }
   }
 
@@ -587,7 +765,7 @@ class ShreddedHistoryApp {
     soundEngine.playVictory();
     const elapsedSec = Math.max(
       1,
-      Math.round((Date.now() - game.startedAt) / 1000)
+      game.accumulatedSec + Math.round((Date.now() - game.startedAt) / 1000)
     );
     const stars: 1 | 2 | 3 =
       game.mistakes === 0 ? 3 : game.mistakes === 1 ? 2 : 1;
@@ -596,6 +774,8 @@ class ShreddedHistoryApp {
     this.state.coins += coinsEarned;
     this.state.stats.lettersRestored += 1;
     if (stars === 3) this.state.stats.perfectRestorations += 1;
+    // Level completed: clear mid-level saved session & advance memory to next level
+    this.state.savedSession = null;
 
     if (!game.letter.isCustom) {
       const prev = getLevelProgress(this.state, game.letter.id);
@@ -611,6 +791,11 @@ class ShreddedHistoryApp {
             ? game.mistakes
             : Math.min(prev.bestMistakes, game.mistakes),
       };
+      const nextLv = HISTORICAL_LETTERS[game.letter.levelNumber];
+      if (nextLv) {
+        this.state.lastPlayedLevelNumber = nextLv.levelNumber;
+        this.state.lastChapterId = nextLv.chapter;
+      }
     }
 
     savePlayerState(this.state);
@@ -732,6 +917,7 @@ class ShreddedHistoryApp {
             if (!this.activeGame) return;
             this.activeGame.maxMistakes += 2;
             this.activeGame.secondChanceUsed = true;
+            this.persistActiveSession();
             this.showToast('Second Chance granted! +2 extra tries!');
             this.render();
           });
@@ -740,7 +926,7 @@ class ShreddedHistoryApp {
           if (this.state.coins < 40 || !this.activeGame) return;
           this.state.coins -= 40;
           this.activeGame.maxMistakes += 2;
-          savePlayerState(this.state);
+          this.persistActiveSession();
           this.closeModal();
           this.showToast('+2 extra tries added!');
           this.render();
@@ -1102,7 +1288,13 @@ class ShreddedHistoryApp {
                    <p class="splash-tagline">Restore the World’s Lost Papers</p>
                  </div>
                  <div class="splash-footer">
-                   <div class="splash-cta">TAP TO ENTER ARCHIVE</div>
+                   <div class="splash-cta">
+                     ${
+                       this.state.savedSession
+                         ? `RESUME LEVEL ${this.state.savedSession.levelNumber}${this.state.savedSession.placedSlotIndices.length > 0 ? ` (${this.state.savedSession.placedSlotIndices.length} SAVED)` : ''}`
+                         : 'TAP TO ENTER ARCHIVE'
+                     }
+                   </div>
                  </div>
                </div>`
             : ''
@@ -1153,18 +1345,32 @@ class ShreddedHistoryApp {
   }
 
   private renderHomeScreen(): string {
-    const nextLetter = this.getNextCampaignLetter();
+    const saved = this.state.savedSession;
+    const savedLetter = saved
+      ? saved.customLetter ??
+        HISTORICAL_LETTERS.find((l) => l.id === saved.letterId)
+      : null;
+    const nextLetter = savedLetter ?? this.getNextCampaignLetter();
     const previewUrl = this.getOrRenderLetterUrl(nextLetter);
     const completedCount = Object.values(this.state.progress).filter(
       (p) => p.completed
     ).length;
 
+    const totalSurvivingSaved = savedLetter
+      ? savedLetter.shredConfig.cols * savedLetter.shredConfig.rows -
+        (savedLetter.shredConfig.missingCount ?? 0)
+      : 0;
+
     return `
       <section class="hero-card">
-        <div class="hero-eyebrow">✦ 400 LEVELS • RELAXING PAPER RESTORATION</div>
-        <h1 class="hero-title">Restore History & Everyday Papers</h1>
+        <div class="hero-eyebrow">${savedLetter ? '✦ SAVED IN PROGRESS • AUTO-MEMORY' : '✦ 400 LEVELS • RELAXING PAPER RESTORATION'}</div>
+        <h1 class="hero-title">${savedLetter ? `Continue Lv.${savedLetter.levelNumber}` : 'Restore History & Everyday Papers'}</h1>
         <p class="hero-sub">
-          Reconstruct antique letters, thermal store receipts, study notes, shopping lists & vintage newspapers strip by strip.
+          ${
+            savedLetter && saved
+              ? `Your desk is saved right where you left off — <strong>${saved.placedSlotIndices.length}/${totalSurvivingSaved}</strong> pieces already restored on <em>${this.esc(savedLetter.title)}</em>.`
+              : 'Reconstruct antique letters, thermal store receipts, study notes, shopping lists & vintage newspapers strip by strip.'
+          }
         </p>
 
         <div class="hero-preview-strip">
@@ -1181,7 +1387,11 @@ class ShreddedHistoryApp {
         </div>
 
         <button class="btn btn-primary btn-full" id="btn-play-next">
-          ▶ Play Lv.${nextLetter.levelNumber}: ${this.esc(nextLetter.title)}
+          ${
+            savedLetter && saved
+              ? `▶ Resume Lv.${savedLetter.levelNumber}: ${this.esc(savedLetter.title)} (${saved.placedSlotIndices.length}/${totalSurvivingSaved})`
+              : `▶ Play Lv.${nextLetter.levelNumber}: ${this.esc(nextLetter.title)}`
+          }
         </button>
       </section>
 
@@ -1755,6 +1965,10 @@ class ShreddedHistoryApp {
     this.root
       .querySelector('#btn-play-next')
       ?.addEventListener('click', () => {
+        if (this.state.savedSession) {
+          this.resumeSavedSession(true);
+          return;
+        }
         soundEngine.playClick();
         this.startLetter(this.getNextCampaignLetter(), false);
       });
@@ -1786,6 +2000,10 @@ class ShreddedHistoryApp {
       .forEach((btn) => {
         btn.addEventListener('click', () => {
           const id = btn.dataset.playLevel;
+          if (this.state.savedSession && this.state.savedSession.letterId === id) {
+            this.resumeSavedSession(true);
+            return;
+          }
           const letter = HISTORICAL_LETTERS.find((l) => l.id === id);
           if (letter) {
             soundEngine.playClick();

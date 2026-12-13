@@ -144,6 +144,24 @@ export interface LevelProgress {
   bestMistakes: number | null;
 }
 
+/** Lightweight deterministic snapshot so mid-level progress survives app close / reload */
+export interface SavedGameSession {
+  letterId: string;
+  levelNumber: number;
+  customLetter?: HistoricalLetter;
+  shredSeed: string;
+  phase: 'inspect' | 'reconstruct';
+  placedSlotIndices: number[];
+  rotations: Record<string, 0 | 180>;
+  mistakes: number;
+  maxMistakes: number;
+  combo: number;
+  elapsedSec: number;
+  freePeeksLeft: number;
+  secondChanceUsed: boolean;
+  savedAt: number;
+}
+
 export interface PlayerState {
   lives: number;
   maxLives: number;
@@ -158,6 +176,9 @@ export interface PlayerState {
   theme: ThemeMode;
   consentAccepted: boolean;
   progress: Record<string, LevelProgress>;
+  lastPlayedLevelNumber: number;
+  lastChapterId: number;
+  savedSession: SavedGameSession | null;
   unlockedCustomStudio: boolean;
   stats: {
     lettersRestored: number;

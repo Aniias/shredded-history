@@ -20,6 +20,9 @@ export function createDefaultState(): PlayerState {
     theme: 'dark',
     consentAccepted: false,
     progress: {},
+    lastPlayedLevelNumber: 1,
+    lastChapterId: 1,
+    savedSession: null,
     unlockedCustomStudio: true,
     stats: {
       lettersRestored: 0,
