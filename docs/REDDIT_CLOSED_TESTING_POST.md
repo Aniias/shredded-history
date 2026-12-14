@@ -2,7 +2,7 @@
 
 Use this post on **r/AndroidClosedTesting** (and optionally **r/TestersCommunity**) once your Closed Testing release is approved by Google Play Console!
 
-> **Tip:** Before posting, create a free **Google Group** (https://groups.google.com → Create group → *"Anyone on the web can join"*), add that Google Group email to **Play Console → Shredded History → Testing → Closed testing → Testers**, and replace `[YOUR_GOOGLE_GROUP_LINK]` below with your group link!
+> **Google Group:** https://groups.google.com/g/shreddedhistory (`shreddedhistory@googlegroups.com`) — connected in **Play Console → Shredded History → Testing → Closed testing → Testers**.
 
 ---
 
@@ -26,7 +26,7 @@ I just finished building **Shredded History**, a cozy & relaxing tactile Android
 I need **12+ testers for 14 days** to unlock Production on Google Play. **Drop your group + Play links + a screenshot in the comments, and I will immediately install your app, leave feedback, and keep it installed for the full 14+ days!** 🙏
 
 ### How to Join (Takes 20 seconds):
-1. **Join the Google Group:** [YOUR_GOOGLE_GROUP_LINK]
+1. **Join the Google Group:** https://groups.google.com/g/shreddedhistory
 2. **Opt in on Web:** https://play.google.com/apps/testing/com.shreddedhistory.puzzle
 3. **Download on Android:** https://play.google.com/store/apps/details?id=com.shreddedhistory.puzzle
 
