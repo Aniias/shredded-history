@@ -260,6 +260,7 @@ class MonetizationService {
         const tx = await NativePurchases.purchaseProduct({
           productIdentifier: product.sku,
           productType: PURCHASE_TYPE.INAPP,
+          isConsumable: product.type === 'consumable',
         });
         return { ok: Boolean(tx && tx.transactionId) };
       } catch (err) {
@@ -278,16 +279,18 @@ class MonetizationService {
       return [];
     }
     try {
-      const { customerInfo } = await NativePurchases.restorePurchases();
-      const info = customerInfo as unknown as {
-        allPurchasedProductIdentifiers?: string[];
-        nonSubscriptionTransactions?: Array<{ productIdentifier?: string }>;
-      };
-      const restored = new Set<string>(
-        info?.allPurchasedProductIdentifiers ?? []
-      );
-      for (const tx of info?.nonSubscriptionTransactions ?? []) {
-        if (tx.productIdentifier) restored.add(tx.productIdentifier);
+      await NativePurchases.restorePurchases();
+      const { purchases } = await NativePurchases.getPurchases({
+        productType: PURCHASE_TYPE.INAPP,
+      });
+      const restored = new Set<string>();
+      for (const tx of purchases ?? []) {
+        if (
+          tx.productIdentifier &&
+          (tx.purchaseState === undefined || tx.purchaseState === '1')
+        ) {
+          restored.add(tx.productIdentifier);
+        }
       }
       return Array.from(restored);
     } catch (err) {
