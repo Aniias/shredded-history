@@ -293,6 +293,9 @@ class ShreddedHistoryApp {
       placedSlotIndices: game.pieces
         .filter((p) => p.placed)
         .map((p) => p.slotIndex),
+      wrongPlacementPieceIds: game.pieces
+        .filter((p) => p.wrongPlacement)
+        .map((p) => p.id),
       rotations,
       mistakes: game.mistakes,
       maxMistakes: game.maxMistakes,
@@ -341,7 +344,9 @@ class ShreddedHistoryApp {
     );
 
     const placedSet = new Set(session.placedSlotIndices);
+    const wrongPlacementSet = new Set(session.wrongPlacementPieceIds ?? []);
     for (const p of pieces) {
+      if (wrongPlacementSet.has(p.id)) p.wrongPlacement = true;
       if (placedSet.has(p.slotIndex) && !p.isMissing) {
         p.placed = true;
         p.rotation = 0;
