@@ -42,7 +42,7 @@ export const SHOP_PRODUCTS: ShopProduct[] = [
     id: 'archivist_bundle',
     sku: 'com.shreddedhistory.archivist_bundle',
     title: 'Grand Archivist Bundle',
-    subtitle: 'Remove Ads + 15 Hints + 500 Gold Coins',
+    subtitle: 'Remove Ads + Infinite Hearts + 15 Hints + 500 Gold Coins',
     priceDisplay: '$5.99',
     badge: 'BEST VALUE',
     type: 'non_consumable',
@@ -293,4 +293,5 @@ class MonetizationService {
 }
 
 export const monetizationService = new MonetizationService();
+
 
