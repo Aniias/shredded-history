@@ -1666,6 +1666,13 @@ body[data-theme='light'] {
   border-radius: 3px;
 }
 
+.freeform-piece.wrong-placement {
+  outline: 2px solid #ff334d;
+  outline-offset: 2px;
+  border-radius: 3px;
+  box-shadow: 0 0 10px 3px #ff263e, inset 0 0 8px rgba(255, 38, 62, 0.6);
+}
+
 .freeform-piece.locked {
   cursor: default;
   filter: none;
@@ -2066,4 +2073,5 @@ body[data-theme='light'] {
   background: linear-gradient(90deg, #10b981, #34d399);
   transition: width 0.2s linear;
 }
+
 
