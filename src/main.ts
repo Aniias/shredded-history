@@ -1997,7 +1997,7 @@ class ShreddedHistoryApp {
                 const isSnapped = game.lastSnappedSlot === p.slotIndex;
                 return `
                   <div
-                    class="freeform-piece ${p.placed ? 'locked' : ''} ${isSelected ? 'selected' : ''} ${p.rotation === 180 ? 'rotated' : ''} ${isSnapped ? 'just-snapped' : ''}"
+                    class="freeform-piece ${p.placed ? 'locked' : ''} ${isSelected ? 'selected' : ''} ${p.rotation === 180 ? 'rotated' : ''} ${p.wrongPlacement ? 'wrong-placement' : ''} ${isSnapped ? 'just-snapped' : ''}"
                     data-free-piece="${p.id}"
                     style="
                       left: ${p.deskX.toFixed(2)}%;
@@ -3102,17 +3102,37 @@ class ShreddedHistoryApp {
 
       const dist = Math.hypot(pieceCenterX - targetX, pieceCenterY - targetY);
       const snapRadius = Math.max(26, Math.min(44, mRect.width * 0.14));
+      const droppedOnMat =
+        pieceCenterX >= mRect.left && pieceCenterX <= mRect.right &&
+        pieceCenterY >= mRect.top && pieceCenterY <= mRect.bottom;
+
+      if (moved && droppedOnMat && dist > snapRadius) {
+        piece.wrongPlacement = true;
+        game.mistakes = Math.min(game.maxMistakes, game.mistakes + 1);
+        game.combo = 0;
+        soundEngine.playWrong();
+        this.persistActiveSession();
+        this.render();
+        if (game.mistakes >= game.maxMistakes) {
+          this.showSecondChanceModal();
+        } else {
+          this.showToast(`Wrong spot · ${game.maxMistakes - game.mistakes} tries left`);
+        }
+        return;
+      }
 
       if (moved && dist <= snapRadius) {
         if (piece.rotation !== 0) {
           soundEngine.playWrong();
           game.mistakes = Math.min(game.maxMistakes, game.mistakes + 1);
+          piece.wrongPlacement = true;
           this.persistActiveSession();
           this.showToast('Almost! Tap 180° to flip this piece upright.');
           this.render();
           if (game.mistakes >= game.maxMistakes) this.showSecondChanceModal();
           return;
         }
+        piece.wrongPlacement = false;
         piece.placed = true;
         piece.currentSlot = piece.slotIndex;
         game.combo += 1;
