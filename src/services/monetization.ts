@@ -31,8 +31,6 @@ export const ADMOB_CONFIG = {
     ? 'ca-app-pub-3940256099942544/5224354917'
     : import.meta.env.VITE_ADMOB_REWARDED_ID ||
       'ca-app-pub-4219497609595666/9022653788',
-  /** Minimum 3 minutes between interstitials to comply with Better Ads Standards */
-  interstitialCooldownMs: 180_000,
 };
 
 /**
@@ -96,7 +94,6 @@ export const SHOP_PRODUCTS: ShopProduct[] = [
 
 class MonetizationService {
   private initialized = false;
-  private lastInterstitialAt = 0;
 
   /**
    * Initializes Google AdMob with UMP GDPR/CCPA consent flow on Android.
@@ -197,18 +194,12 @@ class MonetizationService {
    * Respects Remove Ads entitlement, tutorial protection (level 1), and cooldown.
    */
   public async maybeShowInterstitialAfterLevel(
-    levelNumber: number,
     hasRemovedAds: boolean
-  ): Promise<void> {
-    if (hasRemovedAds || levelNumber <= 1) return;
-    const now = Date.now();
-    if (now - this.lastInterstitialAt < ADMOB_CONFIG.interstitialCooldownMs) {
-      return;
-    }
+  ): Promise<boolean> {
+    if (hasRemovedAds) return false;
 
     if (!Capacitor.isNativePlatform()) {
-      this.lastInterstitialAt = now;
-      return;
+      return false;
     }
 
     try {
@@ -217,9 +208,10 @@ class MonetizationService {
         isTesting: ADMOB_CONFIG.isTesting,
       });
       await AdMob.showInterstitial();
-      this.lastInterstitialAt = Date.now();
+      return true;
     } catch (err) {
       console.warn('[Monetization] Interstitial skipped:', err);
+      return false;
     }
   }
 
@@ -301,3 +293,4 @@ class MonetizationService {
 }
 
 export const monetizationService = new MonetizationService();
+
