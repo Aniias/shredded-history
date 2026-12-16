@@ -1163,7 +1163,7 @@ class ShreddedHistoryApp {
           ${this.icon('shop-ad', 'sm')} Watch Short Ad (+1 Free Heart)
         </button>
         <button class="btn btn-primary btn-full" data-modal-action="coinLife" ${this.state.coins < 90 ? 'disabled' : ''}>
-          ${this.icon('coin', 'sm')} Refill 5 Hearts (60 Coins)
+          ${this.icon('coin', 'sm')} Refill 5 Hearts (90 Coins)
         </button>
         <button class="btn btn-secondary btn-full" data-modal-action="goShop">
           ${this.icon('nav-shop', 'sm')} Open Archivist Shop
@@ -1360,6 +1360,8 @@ class ShreddedHistoryApp {
     switch (product.id) {
       case 'archivist_bundle':
         this.state.removeAds = true;
+        this.state.unlimitedLives = true;
+        this.state.lives = this.state.maxLives;
         this.state.hints += 15;
         this.state.coins += 500;
         break;
@@ -1423,7 +1425,7 @@ class ShreddedHistoryApp {
   }
 
   private async maybeShowCompletionAd(): Promise<void> {
-    if (this.state.completionsSinceAd < 3) return;
+    if (this.state.completionsSinceAd < 4) return;
     if (this.state.removeAds) {
       this.state.completionsSinceAd = 0;
       await savePlayerState(this.state);
@@ -2881,6 +2883,10 @@ class ShreddedHistoryApp {
         const skus = await monetizationService.restorePurchases();
         if (skus.includes('com.shreddedhistory.remove_ads') || skus.includes('com.shreddedhistory.archivist_bundle')) {
           this.state.removeAds = true;
+        }
+        if (skus.includes('com.shreddedhistory.archivist_bundle')) {
+          this.state.unlimitedLives = true;
+          this.state.lives = this.state.maxLives;
         }
         if (skus.includes('com.shreddedhistory.unlimited_lives')) {
           this.state.unlimitedLives = true;
