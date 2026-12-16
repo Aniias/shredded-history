@@ -170,6 +170,7 @@ export interface SavedGameSession {
   shredSeed: string;
   phase: 'inspect' | 'reconstruct';
   placedSlotIndices: number[];
+  wrongPlacementPieceIds?: string[];
   rotations: Record<string, 0 | 180>;
   mistakes: number;
   lastMistakeLayout?: string | null;
