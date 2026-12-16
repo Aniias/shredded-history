@@ -1415,13 +1415,15 @@ class ShreddedHistoryApp {
 
   private async maybeShowCompletionAd(): Promise<void> {
     if (this.state.completionsSinceAd < 3) return;
-    if (!this.state.removeAds && navigator.onLine !== false) {
-      await monetizationService.maybeShowInterstitialAfterLevel(
-        false
-      );
+    if (this.state.removeAds) {
+      this.state.completionsSinceAd = 0;
+      await savePlayerState(this.state);
+      return;
     }
-    // Missing connectivity or an unavailable ad must never hold up play.
-    this.state.completionsSinceAd = 0;
+    // Keep an ad pending while offline or when AdMob has no fill. Gameplay continues.
+    if (navigator.onLine === false) return;
+    const shown = await monetizationService.maybeShowInterstitialAfterLevel(false);
+    if (shown) this.state.completionsSinceAd = 0;
     await savePlayerState(this.state);
   }
 
