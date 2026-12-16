@@ -170,6 +170,7 @@ export interface SavedGameSession {
   placedSlotIndices: number[];
   rotations: Record<string, 0 | 180>;
   mistakes: number;
+  lastMistakeLayout?: string | null;
   maxMistakes: number;
   combo: number;
   elapsedSec: number;
@@ -196,6 +197,14 @@ export interface PlayerState {
   lastPlayedLevelNumber: number;
   lastChapterId: number;
   savedSession: SavedGameSession | null;
+  dailyMissions: {
+    date: string;
+    lettersCompleted: number;
+    perfectLetters: number;
+    quickLetters: number;
+    claimed: { letters: boolean; perfect: boolean; quick: boolean };
+  };
+  completionsSinceAd: number;
   unlockedCustomStudio: boolean;
   stats: {
     lettersRestored: number;
@@ -225,3 +234,4 @@ export interface ShopProduct {
   icon: string;
   accent: string;
 }
+
