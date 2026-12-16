@@ -731,6 +731,7 @@ class ShreddedHistoryApp {
         occupant.currentSlot = prevSlot;
       }
       piece.currentSlot = targetSlot;
+      piece.wrongPlacement = false;
       piece.placed = true;
       game.combo += 1;
       game.lastSnappedSlot = targetSlot;
@@ -781,6 +782,7 @@ class ShreddedHistoryApp {
       occupant.currentSlot = prevSlot;
       // Check if swapped occupant just landed on ITS exact right slot!
       if (occupant.currentSlot === occupant.slotIndex && occupant.rotation === 0) {
+        occupant.wrongPlacement = false;
         occupant.placed = true;
         game.lastSnappedSlot = occupant.slotIndex;
         soundEngine.playSnap(game.combo);
@@ -828,6 +830,7 @@ class ShreddedHistoryApp {
       .join('|');
     for (const p of tentative) {
       if (p.currentSlot === p.slotIndex && p.rotation === 0) {
+        p.wrongPlacement = false;
         p.placed = true;
         game.lastSnappedSlot = p.slotIndex;
         this.state.stats.totalShredsPlaced += 1;
@@ -893,6 +896,7 @@ class ShreddedHistoryApp {
 
     this.state.hints -= 1;
     target.rotation = 0;
+    target.wrongPlacement = false;
     target.placed = true;
     target.currentSlot = target.slotIndex;
     game.lastSnappedSlot = target.slotIndex;
