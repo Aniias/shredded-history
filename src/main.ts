@@ -1645,11 +1645,6 @@ class ShreddedHistoryApp {
       : null;
     const nextLetter = savedLetter ?? this.getNextCampaignLetter();
     const previewUrl = this.getOrRenderLetterUrl(nextLetter);
-    const totalSurvivingSaved = savedLetter
-      ? savedLetter.shredConfig.cols * savedLetter.shredConfig.rows -
-        (savedLetter.shredConfig.missingCount ?? 0)
-      : 0;
-
     return `
       <section class="hero-card">
         <div class="hero-eyebrow">${savedLetter ? '✦ READY TO CONTINUE' : '✦ PAPER RESTORATION'}</div>
@@ -1778,7 +1773,7 @@ class ShreddedHistoryApp {
     return `<section class="daily-missions">
       <h2>Daily missions</h2>
       ${missions.map((mission) => `<div class="daily-mission ${m.claimed[mission.key] ? 'complete' : ''}">
-        <div><strong>${mission.label}</strong><span>${Math.min(mission.value, mission.goal)}/${mission.goal} · ${mission.claimed[mission.key] ? 'Claimed' : mission.reward}</span></div>
+        <div><strong>${mission.label}</strong><span>${Math.min(mission.value, mission.goal)}/${mission.goal} · ${m.claimed[mission.key] ? 'Claimed' : mission.reward}</span></div>
         <div class="mission-track"><i style="width:${Math.min(100, mission.value / mission.goal * 100)}%"></i></div>
       </div>`).join('')}
     </section>`;
@@ -3275,4 +3270,5 @@ if (appRoot) {
   const gameApp = new ShreddedHistoryApp(appRoot);
   gameApp.init();
 }
+
 
