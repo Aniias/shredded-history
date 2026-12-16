@@ -140,6 +140,8 @@ export interface ShredPiece {
   rotation: 0 | 180;
   /** Locked correctly in its final target position */
   placed: boolean;
+  /** In Freeform mode, the player has dropped this piece incorrectly on the restoration mat */
+  wrongPlacement?: boolean;
   /** In Grid Mode: slot index where player tentatively placed this piece (null = in tray) */
   currentSlot: number | null;
   /** In Freeform Desk Mode: current center X/Y in % of desk surface (0..100) */
@@ -234,4 +236,5 @@ export interface ShopProduct {
   icon: string;
   accent: string;
 }
+
 
