@@ -762,7 +762,7 @@ class ShreddedHistoryApp {
     // An upside-down placement is a wrong move and spends a try.
     if (piece.slotIndex === targetSlot && piece.rotation !== 0) {
       soundEngine.playWrong();
-      game.mistakes += 1;
+      game.mistakes = Math.min(game.maxMistakes, game.mistakes + 1);
       game.wrongSlot = targetSlot;
       this.persistActiveSession();
       this.showToast('Right spot, but upside down! Tap 180° to flip.');
@@ -783,7 +783,7 @@ class ShreddedHistoryApp {
     }
     piece.currentSlot = targetSlot;
     const wrongMove = piece.slotIndex !== targetSlot || piece.rotation !== 0;
-    if (wrongMove) game.mistakes += 1;
+    if (wrongMove) game.mistakes = Math.min(game.maxMistakes, game.mistakes + 1);
     game.wrongSlot = wrongMove ? targetSlot : null;
     if (!wrongMove) game.lastMistakeLayout = null;
     soundEngine.playPickup();
@@ -3111,7 +3111,7 @@ class ShreddedHistoryApp {
       if (moved && dist <= snapRadius) {
         if (piece.rotation !== 0) {
           soundEngine.playWrong();
-          game.mistakes += 1;
+          game.mistakes = Math.min(game.maxMistakes, game.mistakes + 1);
           this.persistActiveSession();
           this.showToast('Almost! Tap 180° to flip this piece upright.');
           this.render();
