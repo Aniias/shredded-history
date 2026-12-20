@@ -53,7 +53,9 @@ jobs:
 
       - name: Build Debug APK & Release Play Store AAB
         working-directory: android
-        run: ./gradlew assembleDebug bundleRelease --no-daemon
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug bundleRelease --no-daemon
 
       - name: Publish APK & Play Store AAB to GitHub Release (latest-build)
         env:
