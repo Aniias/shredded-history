@@ -1,0 +1,74 @@
+name: Build Android APK & Play Store AAB
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Install dependencies & sync Capacitor Android
+        run: |
+          npm ci
+          npm run build
+          npx cap sync android
+
+      - name: Decode optional Play Store upload keystore from GitHub Secrets
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 --decode > android/release-keystore.jks
+            cat <<EOF > android/keystore.properties
+          storeFile=../release-keystore.jks
+          storePassword=${KEYSTORE_PASSWORD}
+          keyAlias=${KEY_ALIAS}
+          keyPassword=${KEY_PASSWORD}
+          EOF
+            echo "Configured release keystore signing."
+          else
+            echo "No KEYSTORE_BASE64 secret configured; building unsigned Release AAB."
+          fi
+
+      - name: Build Debug APK & Release Play Store AAB
+        working-directory: android
+        run: ./gradlew assembleDebug bundleRelease --no-daemon
+
+      - name: Publish APK & Play Store AAB to GitHub Release (latest-build)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cp android/app/build/outputs/apk/debug/app-debug.apk ShreddedHistory-Debug.apk
+          cp android/app/build/outputs/bundle/release/app-release.aab ShreddedHistory-Release.aab
+          NOTES="Automated Android build from commit ${GITHUB_SHA::7}."
+          if gh release view latest-build >/dev/null 2>&1; then
+            gh release edit latest-build --target "${GITHUB_SHA}" --notes "$NOTES"
+            gh release upload latest-build ShreddedHistory-Debug.apk ShreddedHistory-Release.aab --clobber
+          else
+            gh release create latest-build ShreddedHistory-Debug.apk ShreddedHistory-Release.aab \
+              --prerelease \
+              --target "${GITHUB_SHA}" \
+              --title "Shredded History — Latest Android Build (APK & AAB)" \
+              --notes "$NOTES"
+          fi
