@@ -5,13 +5,18 @@ import { LevelProgress, PlayerState } from '../types';
 const STORAGE_KEY = 'shredded_history_player_v1';
 export const LIFE_REGEN_MS = 20 * 60 * 1000; // 1 life every 20 minutes
 
+function localDayKey(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
 export function createDefaultState(): PlayerState {
   return {
     lives: 5,
     maxLives: 5,
     lastLifeRegenAt: Date.now(),
     hints: 3,
-    coins: 120,
+    coins: 150,
     removeAds: false,
     unlimitedLives: false,
     soundEnabled: true,
@@ -24,6 +29,14 @@ export function createDefaultState(): PlayerState {
     lastPlayedLevelNumber: 1,
     lastChapterId: 1,
     savedSession: null,
+    dailyMissions: {
+      date: localDayKey(),
+      lettersCompleted: 0,
+      perfectLetters: 0,
+      quickLetters: 0,
+      claimed: { letters: false, perfect: false, quick: false },
+    },
+    completionsSinceAd: 0,
     unlockedCustomStudio: true,
     stats: {
       lettersRestored: 0,
@@ -85,6 +98,14 @@ export async function loadPlayerState(): Promise<PlayerState> {
         ...createDefaultState().stats,
         ...(parsed.stats ?? {}),
       },
+      dailyMissions: {
+        ...createDefaultState().dailyMissions,
+        ...(parsed.dailyMissions ?? {}),
+        claimed: {
+          ...createDefaultState().dailyMissions.claimed,
+          ...(parsed.dailyMissions?.claimed ?? {}),
+        },
+      },
       progress: parsed.progress ?? {},
     };
     return applyLifeRegen(merged);
@@ -119,3 +140,4 @@ export function getLevelProgress(
     }
   );
 }
+

@@ -140,6 +140,8 @@ export interface ShredPiece {
   rotation: 0 | 180;
   /** Locked correctly in its final target position */
   placed: boolean;
+  /** In Freeform mode, the player has dropped this piece incorrectly on the restoration mat */
+  wrongPlacement?: boolean;
   /** In Grid Mode: slot index where player tentatively placed this piece (null = in tray) */
   currentSlot: number | null;
   /** In Freeform Desk Mode: current center X/Y in % of desk surface (0..100) */
@@ -168,8 +170,10 @@ export interface SavedGameSession {
   shredSeed: string;
   phase: 'inspect' | 'reconstruct';
   placedSlotIndices: number[];
+  wrongPlacementPieceIds?: string[];
   rotations: Record<string, 0 | 180>;
   mistakes: number;
+  lastMistakeLayout?: string | null;
   maxMistakes: number;
   combo: number;
   elapsedSec: number;
@@ -196,6 +200,14 @@ export interface PlayerState {
   lastPlayedLevelNumber: number;
   lastChapterId: number;
   savedSession: SavedGameSession | null;
+  dailyMissions: {
+    date: string;
+    lettersCompleted: number;
+    perfectLetters: number;
+    quickLetters: number;
+    claimed: { letters: boolean; perfect: boolean; quick: boolean };
+  };
+  completionsSinceAd: number;
   unlockedCustomStudio: boolean;
   stats: {
     lettersRestored: number;
@@ -225,3 +237,5 @@ export interface ShopProduct {
   icon: string;
   accent: string;
 }
+
+
