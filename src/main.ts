@@ -1533,7 +1533,7 @@ class ShreddedHistoryApp {
   }
 
   private async maybeShowCompletionAd(): Promise<void> {
-    if (this.state.completionsSinceAd < 3) return;
+    if (this.state.completionsSinceAd < 2) return;
     if (this.state.removeAds) {
       this.state.completionsSinceAd = 0;
       await savePlayerState(this.state);

@@ -94,6 +94,8 @@ export const SHOP_PRODUCTS: ShopProduct[] = [
 
 class MonetizationService {
   private initialized = false;
+  private lastInterstitialAt = 0;
+  private readonly minInterstitialCooldownMs = 90_000;
 
   /**
    * Initializes Google AdMob with UMP GDPR/CCPA consent flow on Android.
@@ -167,9 +169,10 @@ class MonetizationService {
       return webPreviewRenderer(rewardLabel, 3);
     }
 
+    let listener: { remove: () => Promise<void> } | null = null;
     try {
       let rewarded = false;
-      const listener = await AdMob.addListener(
+      listener = await AdMob.addListener(
         RewardAdPluginEvents.Rewarded,
         () => {
           rewarded = true;
@@ -180,12 +183,13 @@ class MonetizationService {
         adId: ADMOB_CONFIG.rewardedId,
         isTesting: ADMOB_CONFIG.isTesting,
       });
-      await AdMob.showRewardVideoAd();
-      await listener.remove();
-      return rewarded;
+      const reward = await AdMob.showRewardVideoAd();
+      return rewarded || Boolean(reward && (Number(reward.amount) > 0 || reward.type));
     } catch (err) {
       console.warn('[Monetization] Rewarded ad unavailable:', err);
       return false;
+    } finally {
+      await listener?.remove().catch(() => {});
     }
   }
 
@@ -197,6 +201,9 @@ class MonetizationService {
     hasRemovedAds: boolean
   ): Promise<boolean> {
     if (hasRemovedAds) return false;
+    if (Date.now() - this.lastInterstitialAt < this.minInterstitialCooldownMs) {
+      return false;
+    }
 
     if (!Capacitor.isNativePlatform()) {
       return false;
@@ -208,6 +215,7 @@ class MonetizationService {
         isTesting: ADMOB_CONFIG.isTesting,
       });
       await AdMob.showInterstitial();
+      this.lastInterstitialAt = Date.now();
       return true;
     } catch (err) {
       console.warn('[Monetization] Interstitial skipped:', err);
