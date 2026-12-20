@@ -231,21 +231,8 @@ class ShreddedHistoryApp {
   private dismissSplash(): void {
     if (!this.showSplash) return;
     this.showSplash = false;
+    this.screen = 'home';
     soundEngine.playClick();
-
-    // If player left mid-level, jump straight back to their exact saved board!
-    if (this.state.savedSession && this.state.consentAccepted) {
-      const resumed = this.resumeSavedSession(false);
-      if (resumed) {
-        if (this.state.audioMode !== 'off') {
-          soundEngine.setBackgroundAudioMode(
-            this.state.audioMode,
-            this.activeGame?.letter.category ?? 'historical'
-          );
-        }
-        return;
-      }
-    }
 
     if (this.state.audioMode !== 'off') {
       soundEngine.setBackgroundAudioMode(
@@ -579,6 +566,16 @@ class ShreddedHistoryApp {
   // ==================== START & PLAY GAME ====================
 
   private startLetter(letter: HistoricalLetter, spendLife = false): void {
+    if (
+      !letter.isCustom &&
+      !this.state.removeAds &&
+      this.state.completionsSinceAd >= 6 &&
+      navigator.onLine === false
+    ) {
+      this.showOfflineAdGateModal(() => this.startLetter(letter, spendLife));
+      return;
+    }
+
     applyLifeRegen(this.state);
 
     if (spendLife && !letter.isCustom && !this.state.unlimitedLives) {
@@ -640,7 +637,7 @@ class ShreddedHistoryApp {
     this.screen = 'play';
     if (blindStart) {
       soundEngine.playPickup();
-      this.showToast('🕵️ Blind Archive — Document arrived already shredded!', 2500);
+      this.showToast('🕵️ Blind mode — already shredded!', 2500);
     }
     this.render();
   }
@@ -680,8 +677,8 @@ class ShreddedHistoryApp {
     savePlayerState(this.state);
     this.showToast(
       mode === 'freeform'
-        ? 'Freeform Desk Mode — drag & arrange all pieces freely!'
-        : 'Grid Mode — structured restoration slots',
+        ? 'Freeform Desk mode'
+        : 'Grid Board mode',
       1800
     );
     this.render();
@@ -771,7 +768,7 @@ class ShreddedHistoryApp {
       game.mistakes = Math.min(game.maxMistakes, game.mistakes + 1);
       game.wrongSlot = targetSlot;
       this.persistActiveSession();
-      this.showToast('Right spot, but upside down! Tap 180° to flip.');
+      this.showToast('Upside down! Tap 180° to flip.');
       this.render();
       if (game.mistakes >= game.maxMistakes) this.showSecondChanceModal();
       return;
@@ -786,6 +783,13 @@ class ShreddedHistoryApp {
         occupant.placed = true;
         game.lastSnappedSlot = occupant.slotIndex;
         soundEngine.playSnap(game.combo);
+        const snappedSlot = occupant.slotIndex;
+        window.setTimeout(() => {
+          if (this.activeGame === game && this.activeGame.lastSnappedSlot === snappedSlot) {
+            this.activeGame.lastSnappedSlot = null;
+            this.render();
+          }
+        }, 1000);
       }
     }
     piece.currentSlot = targetSlot;
@@ -906,7 +910,7 @@ class ShreddedHistoryApp {
 
     const next = game.pieces.find((p) => !p.placed && !p.isMissing);
     game.selectedPieceId = next?.id ?? null;
-    this.showToast('Hint applied — strip snapped into place!');
+    this.showToast('Hint used — piece placed!');
     this.render();
 
     if (game.pieces.every((p) => p.placed || p.isMissing)) {
@@ -1021,8 +1025,7 @@ class ShreddedHistoryApp {
         .map(() => `<span style="opacity:0.25">${this.icon('star', 'lg')}</span>`)
         .join(' ');
 
-    this.openModal(
-      `
+    const victoryHtml = `
       <div class="victory-stars" style="display:flex;justify-content:center;gap:6px;">${starIcons}</div>
       <h2 class="modal-title">Document Restored!</h2>
       <p class="modal-text">
@@ -1043,26 +1046,29 @@ class ShreddedHistoryApp {
         }
         <button class="btn btn-secondary btn-full" data-modal-action="goHome">Return to Desk</button>
       </div>
-      `,
-      {
-        nextLevel: async () => {
-          this.closeModal();
-          await this.maybeShowCompletionAd();
-          if (nextLetter) this.startLetter(nextLetter, true);
-        },
-        goChapters: () => {
-          this.closeModal();
-          void this.maybeShowCompletionAd();
-          this.navigate('chapters');
-        },
-        goHome: () => {
-          this.closeModal();
-          void this.maybeShowCompletionAd();
-          this.navigate('home');
-        },
-        viewLetter: () => this.openLetterViewer(game.letter, game.intactDataUrl),
-      }
-    );
+      `;
+    const victoryHandlers: Record<string, () => void> = {
+      nextLevel: async () => {
+        this.closeModal();
+        await this.maybeShowCompletionAd();
+        if (nextLetter) this.startLetter(nextLetter, true);
+      },
+      goChapters: () => {
+        this.closeModal();
+        void this.maybeShowCompletionAd();
+        this.navigate('chapters');
+      },
+      goHome: () => {
+        this.closeModal();
+        void this.maybeShowCompletionAd();
+        this.navigate('home');
+      },
+      viewLetter: () =>
+        this.openLetterViewer(game.letter, game.intactDataUrl, () =>
+          this.openModal(victoryHtml, victoryHandlers)
+        ),
+    };
+    this.openModal(victoryHtml, victoryHandlers);
   }
 
   // ==================== MONETIZATION & POLICY MODALS ====================
@@ -1088,7 +1094,7 @@ class ShreddedHistoryApp {
       {
         accept: () => {
           this.state.consentAccepted = true;
-          this.persistActiveSession();
+          savePlayerState(this.state);
           this.closeModal();
         },
       }
@@ -1127,7 +1133,7 @@ class ShreddedHistoryApp {
             this.activeGame.maxMistakes += 2;
             this.activeGame.secondChanceUsed = true;
             this.persistActiveSession();
-            this.showToast('Second Chance granted! +2 extra tries!');
+            this.showToast('Second Chance! +2 tries');
             this.render();
           });
         },
@@ -1187,7 +1193,7 @@ class ShreddedHistoryApp {
           if (this.state.coins < 90) return;
           this.state.coins -= 90;
           this.state.lives = this.state.maxLives;
-          this.persistActiveSession();
+          savePlayerState(this.state);
           this.closeModal();
           this.showToast('Hearts fully restored!');
           onRecovered();
@@ -1424,8 +1430,110 @@ class ShreddedHistoryApp {
     );
   }
 
+  private showOfflineAdGateModal(onOnline: () => void): void {
+    this.openModal(
+      `
+      <div style="margin-bottom:6px;">${this.icon('shop-ad', 'xl')}</div>
+      <h2 class="modal-title">Connection Needed</h2>
+      <p class="modal-text">
+        Connect to the internet to continue playing free, or unlock Remove Ads to play offline anytime.
+      </p>
+      <div class="modal-actions">
+        <button class="btn btn-primary btn-full" data-modal-action="retry">
+          I’m Online — Continue
+        </button>
+        <button class="btn btn-secondary btn-full" data-modal-action="goShop">
+          ${this.icon('shop-shield', 'sm')} Remove Ads
+        </button>
+        <button class="btn btn-secondary btn-full" data-modal-action="close">
+          Close
+        </button>
+      </div>
+      `,
+      {
+        retry: async () => {
+          if (navigator.onLine === false) {
+            this.showToast('Still offline — connect to continue');
+            return;
+          }
+          this.closeModal();
+          await this.maybeShowCompletionAd();
+          onOnline();
+        },
+        goShop: () => {
+          this.closeModal();
+          this.navigate('shop');
+        },
+        close: () => this.closeModal(),
+      }
+    );
+  }
+
+  private showHeartsInfoModal(): void {
+    applyLifeRegen(this.state);
+    const countdown = getNextLifeCountdown(this.state);
+    const canRefill =
+      !this.state.unlimitedLives && this.state.lives < this.state.maxLives;
+    const message = this.state.unlimitedLives
+      ? 'Unlimited Hearts Active — play as much as you want!'
+      : countdown
+      ? `You have <strong>${this.state.lives}/${this.state.maxLives}</strong> hearts. Starting a level uses 1 heart.<br/>⏱ The timer next to the heart shows your next free heart in <strong>${countdown}</strong> (1 heart restores every 20 minutes).`
+      : `Hearts are full (<strong>${this.state.lives}/${this.state.maxLives}</strong>). Starting a level uses 1 heart, and 1 heart restores automatically every 20 minutes.`;
+
+    this.openModal(
+      `
+      <div style="margin-bottom:6px;">${this.icon('heart', 'xl')}</div>
+      <h2 class="modal-title">Hearts & Regen Timer</h2>
+      <p class="modal-text">${message}</p>
+      <div class="modal-actions">
+        ${
+          canRefill
+            ? `<button class="btn btn-ad btn-full" data-modal-action="adLife">
+                 ${this.icon('shop-ad', 'sm')} +1 Free Heart (Watch Ad)
+               </button>
+               <button class="btn btn-primary btn-full" data-modal-action="coinLife" ${this.state.coins < 90 ? 'disabled' : ''}>
+                 ${this.icon('coin', 'sm')} Refill 5 Hearts (90 Coins)
+               </button>`
+            : ''
+        }
+        <button class="btn btn-secondary btn-full" data-modal-action="goShop">
+          ${this.icon('nav-shop', 'sm')} Open Shop
+        </button>
+        <button class="btn btn-secondary btn-full" data-modal-action="close">
+          Close
+        </button>
+      </div>
+      `,
+      {
+        adLife: async () => {
+          this.closeModal();
+          await this.runRewardedAd('extra_life', () => {
+            this.state.lives = Math.min(this.state.maxLives, this.state.lives + 1);
+            savePlayerState(this.state);
+            this.showToast('+1 Free Heart earned!');
+            this.render();
+          });
+        },
+        coinLife: () => {
+          if (this.state.coins < 90) return;
+          this.state.coins -= 90;
+          this.state.lives = this.state.maxLives;
+          savePlayerState(this.state);
+          this.closeModal();
+          this.showToast('Hearts fully restored!');
+          this.render();
+        },
+        goShop: () => {
+          this.closeModal();
+          this.navigate('shop');
+        },
+        close: () => this.closeModal(),
+      }
+    );
+  }
+
   private async maybeShowCompletionAd(): Promise<void> {
-    if (this.state.completionsSinceAd < 4) return;
+    if (this.state.completionsSinceAd < 3) return;
     if (this.state.removeAds) {
       this.state.completionsSinceAd = 0;
       await savePlayerState(this.state);
@@ -1438,28 +1546,31 @@ class ShreddedHistoryApp {
     await savePlayerState(this.state);
   }
 
-  private openLetterViewer(letter: HistoricalLetter, imageUrl: string): void {
+  private openLetterViewer(
+    letter: HistoricalLetter,
+    imageUrl: string,
+    onClose?: () => void
+  ): void {
     this.openModal(
       `<div class="letter-viewer-wrap">
          <button class="letter-viewer-close" data-modal-action="closeViewer" aria-label="Close">×</button>
          <img class="letter-viewer-image" id="letter-viewer-image" src="${imageUrl}" alt="${this.esc(letter.title)}" />
-         <div class="letter-viewer-hint">Tap the letter to show its story</div>
+         <div class="letter-viewer-hint">Tap letter for story</div>
          <div class="letter-viewer-details" id="letter-viewer-details" hidden>
            <strong>${this.esc(letter.title)}</strong><br/>${this.esc(letter.author)} · ${this.esc(letter.year)}<br/>
            ${this.esc(letter.historicalFact)}
          </div>
        </div>`,
-      { closeViewer: () => this.closeModal() }
+      { closeViewer: () => (onClose ? onClose() : this.closeModal()) }
     );
   }
 
   private openArchiveViewer(letter: HistoricalLetter): void {
     const url = this.getOrRenderLetterUrl(letter);
-    this.openModal(
-      `
+    const archiveHtml = `
       <h2 class="modal-title">${this.esc(letter.title)}</h2>
       <p class="modal-text">Lv.${letter.levelNumber} • ${this.esc(letter.author)} (${this.esc(letter.year)})</p>
-      <img src="${url}" alt="${this.esc(letter.title)}" style="width:100%;max-width:265px;border-radius:10px;border:2px solid var(--gold);margin:0 auto 10px;display:block;" />
+      <button class="letter-preview-button" data-modal-action="viewLetter" aria-label="View restored letter full screen"><img src="${url}" alt="${this.esc(letter.title)}" style="width:100%;max-width:265px;border-radius:10px;border:2px solid var(--gold);margin:0 auto 5px;display:block;" /><span>Tap to view full screen</span></button>
       <div class="fact-box">
         <div class="fact-label">Archival Record</div>
         <div class="fact-text">${this.esc(letter.historicalFact)}</div>
@@ -1469,15 +1580,19 @@ class ShreddedHistoryApp {
         <button class="btn btn-primary btn-full" data-modal-action="replay">Shred & Replay This Document</button>
         <button class="btn btn-secondary btn-full" data-modal-action="close">Close</button>
       </div>
-      `,
-      {
-        replay: () => {
-          this.closeModal();
-          this.startLetter(letter, true);
-        },
-        close: () => this.closeModal(),
-      }
-    );
+      `;
+    const archiveHandlers: Record<string, () => void> = {
+      replay: () => {
+        this.closeModal();
+        this.startLetter(letter, true);
+      },
+      viewLetter: () =>
+        this.openLetterViewer(letter, url, () =>
+          this.openModal(archiveHtml, archiveHandlers)
+        ),
+      close: () => this.closeModal(),
+    };
+    this.openModal(archiveHtml, archiveHandlers);
   }
 
   private openModal(html: string, handlers: Record<string, () => void>): void {
@@ -1539,7 +1654,7 @@ class ShreddedHistoryApp {
             <button class="hud-pill heart" id="hud-hearts" title="Hearts">
               ${this.icon('heart', 'xs')}
               <span>${this.state.unlimitedLives ? '∞' : `${this.state.lives}/${this.state.maxLives}`}</span>
-              ${nextLife ? `<span title="Time until next heart regenerates" style="font-size:10px;opacity:0.75">${nextLife}</span>` : ''}
+              ${nextLife ? `<span title="Next heart regen timer" style="font-size:10px;opacity:0.8">⏱${nextLife}</span>` : ''}
             </button>
             <button class="hud-pill coin" id="hud-coins" title="Gold Coins">
               ${this.icon('coin', 'xs')}
@@ -1592,13 +1707,7 @@ class ShreddedHistoryApp {
                    <p class="splash-tagline">Restore the World’s Lost Papers</p>
                  </div>
                  <div class="splash-footer">
-                   <div class="splash-cta">
-                     ${
-                       this.state.savedSession
-                         ? `RESUME LEVEL ${this.state.savedSession.levelNumber}${this.state.savedSession.placedSlotIndices.length > 0 ? ` (${this.state.savedSession.placedSlotIndices.length} SAVED)` : ''}`
-                         : 'OPENING ARCHIVE…'
-                     }
-                   </div>
+                   <div class="splash-cta">OPENING ARCHIVE…</div>
                  </div>
                </div>`
             : ''
@@ -1658,7 +1767,7 @@ class ShreddedHistoryApp {
     const previewUrl = this.getOrRenderLetterUrl(nextLetter);
     return `
       <section class="hero-card">
-        <div class="hero-eyebrow">${savedLetter ? '✦ READY TO CONTINUE' : '✦ PAPER RESTORATION'}</div>
+        ${savedLetter ? '' : '<div class="hero-eyebrow">✦ PAPER RESTORATION</div>'}
         <h1 class="hero-title">${savedLetter ? `Continue Lv.${savedLetter.levelNumber}` : 'Restore History & Everyday Papers'}</h1>
         <p class="hero-sub">
           ${
@@ -1738,7 +1847,7 @@ class ShreddedHistoryApp {
              </div>`
           : this.state.audioMode === 'ambience'
           ? `<div class="policy-footer" style="margin-top:-6px;margin-bottom:12px;padding:8px 12px;">
-               ${this.icon('ambience', 'xs')} Live Environment Sound active — automatically changes per paper type!
+               ${this.icon('ambience', 'xs')} Live ambience matches each paper.
              </div>`
           : ''
       }
@@ -1807,7 +1916,7 @@ class ShreddedHistoryApp {
 
     return `
       <h2 class="section-heading">Progressive Levels</h2>
-      <p class="section-sub">Rebuild paper fragments across 20 chapters.${import.meta.env.DEV ? ' <strong style="color:var(--gold-bright)">(Preview: All levels unlocked)</strong>' : ''}</p>
+      <p class="section-sub">Rebuild paper fragments across chapters.${import.meta.env.DEV ? ' <strong style="color:var(--gold-bright)">(Preview: All levels unlocked)</strong>' : ''}</p>
 
       <div style="display:flex;gap:8px;margin-bottom:10px;">
         <input class="form-input" id="jump-level-input" type="number" min="1" max="${HISTORICAL_LETTERS.length}" placeholder="Jump to level..." style="padding:8px 12px;font-size:12.5px;" />
@@ -1907,7 +2016,7 @@ class ShreddedHistoryApp {
           </div>
         </div>
         <div class="integrity-bar" title="Mistakes used and tries remaining">
-          <span class="mistake-count">Mistakes ${game.mistakes}/${game.maxMistakes} · ${remainingTries} left</span>
+          <span class="mistake-count">Mistakes ${game.mistakes}/${game.maxMistakes} (${remainingTries} left)</span>
           ${Array.from({ length: game.maxMistakes })
             .map(
               (_, i) =>
@@ -2285,7 +2394,7 @@ class ShreddedHistoryApp {
 
     return `
       <h2 class="section-heading">Museum Archive (${completedLetters.length})</h2>
-      <p class="section-sub">Every restored historical letter, receipt, study sheet, list & newspaper is preserved here.</p>
+      <p class="section-sub">Your restored documents & stories.</p>
       ${
         completedLetters.length === 0
           ? `<div class="chapter-block" style="text-align:center;padding:24px 16px;">
@@ -2323,7 +2432,7 @@ class ShreddedHistoryApp {
   private renderStudioScreen(): string {
     return `
       <h2 class="section-heading">Paper Creation & Shredder Studio</h2>
-      <p class="section-sub">Choose any realistic paper type — antique parchment, thermal receipt, study notes, newspaper, or notepad — then shred and rebuild it!</p>
+      <p class="section-sub">Pick a paper style, write, shred & rebuild.</p>
 
       <div class="chapter-block">
         <div class="form-group">
@@ -2388,7 +2497,7 @@ class ShreddedHistoryApp {
   private renderShopScreen(): string {
     return `
       <h2 class="section-heading">Archivist Shop</h2>
-      <p class="section-sub">Earn free bonuses via optional rewarded ads, spend gold coins, or unlock permanent perks.</p>
+      <p class="section-sub">Watch ads, spend coins, or unlock perks.</p>
 
       <div class="chapter-block">
         <div style="font-size:12px;font-weight:700;color:var(--gold);margin-bottom:10px;text-transform:uppercase;letter-spacing:0.08em;">
@@ -2457,7 +2566,7 @@ class ShreddedHistoryApp {
 
     this.root
       .querySelector('#hud-hearts')
-      ?.addEventListener('click', () => this.navigate('shop'));
+      ?.addEventListener('click', () => this.showHeartsInfoModal());
 
     this.root
       .querySelector('#hud-coins')
@@ -3142,7 +3251,7 @@ class ShreddedHistoryApp {
           game.mistakes = Math.min(game.maxMistakes, game.mistakes + 1);
           piece.wrongPlacement = true;
           this.persistActiveSession();
-          this.showToast('Almost! Tap 180° to flip this piece upright.');
+          this.showToast('Upside down! Tap 180° to flip.');
           this.render();
           if (game.mistakes >= game.maxMistakes) this.showSecondChanceModal();
           return;
