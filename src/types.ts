@@ -16,7 +16,12 @@ export type DocumentCategory =
   | 'shopping-list'
   | 'study-notes'
   | 'newspaper'
-  | 'modern-letter';
+  | 'modern-letter'
+  | 'photograph'
+  | 'map'
+  | 'poster'
+  | 'blueprint'
+  | 'music';
 
 export type ShredMode = 'strip' | 'rotated-strip' | 'cross-cut';
 
@@ -45,6 +50,10 @@ export interface ShredConfig {
   missingCount?: number;
   /** Expert levels skip showing the intact letter at the start (document arrives already shredded!) */
   skipIntactPreview?: boolean;
+  /** Stray pieces from a different document mixed into the tray */
+  decoyCount?: number;
+  /** Shown as a badge; tougher levels pay more */
+  tier?: 'normal' | 'tough' | 'expert';
 }
 
 export interface ReceiptItem {
@@ -83,6 +92,12 @@ export interface ShoppingListData {
 
 export interface HistoricalLetter {
   id: string;
+  /** Stable key of the document itself, used by museum collections */
+  docKey?: string;
+  /** Full-page picture documents are drawn from this file */
+  imageSrc?: string;
+  /** Set on the daily letter (yyyy-mm-dd) */
+  dailyDate?: string;
   levelNumber: number;
   chapter: number;
   chapterTitle: string;
@@ -153,6 +168,8 @@ export interface ShredPiece {
   damage?: DamageEffect;
   /** True if this piece was lost in the shredder bin and never appears in tray */
   isMissing?: boolean;
+  /** Belongs to another document; can never be placed */
+  isDecoy?: boolean;
 }
 
 export interface LevelProgress {
@@ -179,10 +196,25 @@ export interface SavedGameSession {
   elapsedSec: number;
   freePeeksLeft: number;
   secondChanceUsed: boolean;
+  hintsUsed?: number;
+  continuesUsed?: number;
+  removedDecoyIds?: string[];
   savedAt: number;
 }
 
+export type MatId = 'classic' | 'walnut' | 'velvet' | 'slate' | 'linen' | 'midnight' | 'brass';
+
 export interface PlayerState {
+  /** 2 = progress keyed by level number (L1, L2, ...) */
+  schema: number;
+  mat: MatId;
+  ownedMats: MatId[];
+  seenTools: string[];
+  claimedCollections: string[];
+  daily: { lastDone: string; streak: number; best: number };
+  gift: { date: string; adsWatched: number };
+  lossesInRow: number;
+  boughtStarter?: boolean;
   lives: number;
   maxLives: number;
   lastLifeRegenAt: number;
@@ -224,7 +256,7 @@ export type ScreenId =
   | 'studio'
   | 'shop';
 
-export type RewardType = 'second_chance' | 'extra_life' | 'free_hint';
+export type RewardType = 'second_chance' | 'extra_life' | 'free_hint' | 'double_coins' | 'coin_gift';
 
 export interface ShopProduct {
   id: string;
@@ -236,6 +268,12 @@ export interface ShopProduct {
   type: 'non_consumable' | 'consumable';
   icon: string;
   accent: string;
+  /** Coins or hints granted by consumable packs */
+  grants?: { coins?: number; hints?: number };
+  /** false once Google Play has answered and does not sell this item yet */
+  available?: boolean;
+  /** Hidden until Google Play confirms the item exists */
+  needsStore?: boolean;
 }
 
 

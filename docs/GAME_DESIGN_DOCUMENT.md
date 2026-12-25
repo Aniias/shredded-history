@@ -1,3 +1,5 @@
+> Version 1.1 changed the curve, the economy and the content. The README has the current numbers; this file is the original design.
+
 # Game Design Document (GDD) — Shredded History
 
 ## 1. High Concept

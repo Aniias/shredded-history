@@ -2,21 +2,50 @@ import { Capacitor } from '@capacitor/core';
 import { Preferences } from '@capacitor/preferences';
 import { LevelProgress, PlayerState } from '../types';
 
+export const ECONOMY = {
+  startCoins: 100,
+  startHints: 4,
+  /** first clear: base + perStar * stars + tier bonus */
+  clearBase: 10,
+  perStar: 5,
+  tierBonus: { normal: 0, tough: 10, expert: 25 },
+  /** replaying a finished level pays only for new stars */
+  replayPerNewStar: 5,
+  hintPrice: 60,
+  peekPrice: 10,
+  heartsPrice: 120,
+  /** each further continue in the same level costs more */
+  continuePrices: [50, 90, 150],
+  dailyBase: 40,
+  dailyPerStreakDay: 5,
+  dailyStreakCap: 10,
+  giftCoins: 30,
+  giftsPerDay: 3,
+} as const;
+
 const STORAGE_KEY = 'shredded_history_player_v1';
 export const LIFE_REGEN_MS = 20 * 60 * 1000; // 1 life every 20 minutes
 
-function localDayKey(): string {
+export function localDayKey(): string {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
 export function createDefaultState(): PlayerState {
   return {
+    schema: 2,
+    mat: 'classic',
+    ownedMats: ['classic'],
+    seenTools: [],
+    claimedCollections: [],
+    daily: { lastDone: '', streak: 0, best: 0 },
+    gift: { date: localDayKey(), adsWatched: 0 },
+    lossesInRow: 0,
     lives: 5,
     maxLives: 5,
     lastLifeRegenAt: Date.now(),
-    hints: 3,
-    coins: 150,
+    hints: ECONOMY.startHints,
+    coins: ECONOMY.startCoins,
     removeAds: false,
     unlimitedLives: false,
     soundEnabled: true,
@@ -44,6 +73,46 @@ export function createDefaultState(): PlayerState {
       perfectRestorations: 0,
     },
   };
+}
+
+/** Level a finished document sat on in version 1.0.x, so testers keep their place. */
+const V1_SIGNATURE_LEVELS: Record<string, number> = {
+  'davinci-1482': 1,
+  'galileo-1610': 7,
+  'franklin-1752': 10,
+  'elizabeth-1588': 14,
+  'douglass-1848': 18,
+  'lincoln-1864': 22,
+  'beethoven-1802': 28,
+  'austen-1813': 34,
+  'vangogh-1888': 41,
+  'darwin-1859': 48,
+  'tesla-1899': 55,
+  'curie-1898': 60,
+};
+
+function migrateFromV1(state: PlayerState): PlayerState {
+  const progress: PlayerState['progress'] = {};
+  for (const [id, value] of Object.entries(state.progress)) {
+    const m = /^doc-(\d+)-/.exec(id);
+    const level = m ? Number(m[1]) : V1_SIGNATURE_LEVELS[id];
+    if (level) progress[`L${level}`] = value;
+  }
+  // The papers moved to new levels, so an unfinished 1.0 board cannot be restored.
+  return { ...state, schema: 2, progress, savedSession: null };
+}
+
+/** 'L12-photo-cat' -> 'L12' */
+export function progressKey(letterId: string): string {
+  return /^L\d+/.exec(letterId)?.[0] ?? letterId;
+}
+
+export function maxCompletedLevel(state: PlayerState): number {
+  let max = 0;
+  for (const [key, p] of Object.entries(state.progress)) {
+    if (p.completed && /^L\d+$/.test(key)) max = Math.max(max, Number(key.slice(1)));
+  }
+  return max;
 }
 
 /** Calculates passive life regeneration based on wall clock elapsed time */
@@ -108,7 +177,7 @@ export async function loadPlayerState(): Promise<PlayerState> {
       },
       progress: parsed.progress ?? {},
     };
-    return applyLifeRegen(merged);
+    return applyLifeRegen(parsed.schema ? merged : migrateFromV1(merged));
   } catch {
     return createDefaultState();
   }
@@ -132,7 +201,7 @@ export function getLevelProgress(
   letterId: string
 ): LevelProgress {
   return (
-    state.progress[letterId] ?? {
+    state.progress[progressKey(letterId)] ?? {
       completed: false,
       stars: 0,
       bestTimeSec: null,

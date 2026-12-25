@@ -1,33 +1,27 @@
 # Shredded History — Lost Letters Puzzle
 
-A tactile mobile-first Android puzzle game where world-famous **Public Domain historical letters** are procedurally created on antique parchment, fed live through a mechanical paper shredder, and reconstructed piece by piece.
+A paper puzzle for Android. Letters, photographs, maps, posters and receipts go through a shredder; you put them back together and read the story behind each one.
 
-Built with **TypeScript + HTML5 Canvas + Vite + Capacitor Android**, designed from day one for **Google Play Store compliance** and ethical **AdMob + Google Play Billing** monetization.
+Built with **TypeScript + Canvas + Vite + Capacitor Android**, AdMob and Google Play Billing.
 
-## Core Gameplay Loop
-1. **Create the Realistic Document:** Each of the **400 progressive levels** renders a tailored high-resolution (`720×960`) document on its authentic paper material:
-   - **Historical Letters:** Renaissance parchment, Victorian laid paper, Imperial decrees, Scientist field notebooks & Archival telegrams (verified Public Domain!)
-   - **Store Receipts:** Thermal paper with zigzag tear-off edges, itemized prices & vector barcodes
-   - **Shopping Lists:** Yellow spiral-bound notepad paper with checkboxes, scotch tape & dog-eared curl
-   - **Study & Lecture Notes:** 3-hole-punched college-ruled binder sheets with neon highlighter & boxed formulas
-   - **Vintage Newspapers:** Fibrous multi-column newsprint with mastheads & halftone engraving plates
-   - **Modern Airmail Letters:** Crisp cotton stationery with red-and-navy airmail borders & postage stamps
-2. **Feed Through the Shredder:** Watch the intact document slide through the Model MK-IV shredder with procedural Web Audio Foley sound effects and realistic jagged paper-fiber cuts.
-3. **Reconstruct Piece by Piece (400 Progressive Levels / 20 Chapters):** Scales smoothly from **4 vertical strips** → **fine 10-strip ribbons** → **180° rotated strips** → **cross-cut confetti grids up to 6×4 (24 pieces)**.
-4. **Dark & Light Themes + Focus Audio:** Switch instantly between *Midnight Desk (Dark)* and *Sunlit Studio (Light)* themes, and toggle the built-in calming felt-piano & rain ambient synth.
+## What is in it
+- **400 levels, 134 different papers.** No paper comes back before level 107, and then with a harder cut.
+- **65 full-page picture documents** in `public/images/docs`: 27 real letters and telegrams, 11 photographs, 10 maps and star charts, 7 posters, 6 plans, 3 pieces of music and a chess game. The rest are drawn in code by `src/engine/letterRenderer.ts`.
+- **Tools taught one at a time:** grid cuts, upside-down pieces, strays from another paper, fire and water damage, no preview, lost pieces.
+- **Museum:** 12 rooms to fill, each with a reward.
+- **Daily letter** with a streak, daily missions, seven desk mats, and a studio for writing your own.
 
-## Documentation
-- [Game Design Document](docs/GAME_DESIGN_DOCUMENT.md)
-- [Google Play Store Compliance Checklist](docs/GOOGLE_PLAY_COMPLIANCE.md)
-- [Relaxing Focus & Stress-Relief Music Prompts](docs/MUSIC_PROMPTS.md)
-- [Everyday Ambience & Background People Sound Prompts](docs/AMBIENCE_PROMPTS.md)
-- [Privacy Policy Template](docs/PRIVACY_POLICY.md)
-- [GitHub Actions Android APK Build Template](docs/android-build.workflow.yml)
+## Economy (all numbers live in `ECONOMY`, `src/services/storage.ts`)
+- First clear pays 10 + 5 per star, +10 for a tough paper, +25 for an expert one. Replays pay only for new stars.
+- A heart is lost only when a level is restarted after running out of tries. Winning never costs one.
+- Hint 60, all hearts 120, peek 10, continue 50 / 90 / 150, mats 300 to 1500.
+- Interstitials: never before level 8 is done, at most one per three papers and one per 150 seconds, never within 90 seconds of a rewarded ad.
+- Rewarded ads: +2 tries, +1 heart, +1 hint, double coins, 3 coin gifts a day.
 
-## Monetization & Economy (Google Play Compliant)
-- **Opt-In Rewarded Ads (AdMob):** Watch a short video for a **Second Chance (+2 tries keeping board progress)**, **+1 Free Heart**, or **+1 Archivist Hint**.
-- **Policy-Safe Interstitial Ads:** Never shown mid-puzzle or during tutorial Level 1; enforces a strict 180-second cooldown at natural transitions only.
-- **Google Play Billing (IAP):** Remove Ads, Infinite Hearts Pass, Grand Archivist Bundle, Hint Packs, and Heart Refills + mandatory **Restore Purchases** & **UMP Privacy Consent**.
+## Changing content
+- Stories, sources and museum rooms: `src/data/newDocs.ts`
+- Level order and difficulty: `src/data/letters.ts`
+- Artwork: `cd tools/art && npm i && node build.mjs /tmp/art && python3 shoot.py /tmp/art ../../public/images/docs`
 
 ## Quick Start (Web & Android)
 ```bash

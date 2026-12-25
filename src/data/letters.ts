@@ -1,9 +1,11 @@
 import {
+  DamageEffect,
   DocumentCategory,
   HistoricalLetter,
   PaperStyle,
   ShredConfig,
 } from '../types';
+import { PICTURE_DOCS, PictureDoc } from './newDocs';
 
 export interface ChapterMeta {
   id: number;
@@ -15,114 +17,125 @@ export interface ChapterMeta {
   endLevel: number;
 }
 
-export const CHAPTERS: ChapterMeta[] = [
-  { id: 1, title: 'First Fragments', subtitle: '4–5 Vertical Strips • Calm Warm-Up', badge: 'CH 01', accent: '#d97706', startLevel: 1, endLevel: 20 },
-  { id: 2, title: 'Paper & Ink', subtitle: '5–6 Vertical Strips • Mixed Papers', badge: 'CH 02', accent: '#b45309', startLevel: 21, endLevel: 40 },
-  { id: 3, title: 'Flipped Edges', subtitle: '6 Strips • 180° Rotations Begin', badge: 'CH 03', accent: '#7c3aed', startLevel: 41, endLevel: 60 },
-  { id: 4, title: 'City Chronicles', subtitle: '6–7 Strips • Fine Precision', badge: 'CH 04', accent: '#2563eb', startLevel: 61, endLevel: 80 },
-  { id: 5, title: 'The Quiet Desk', subtitle: '7 Flipped Strips • No Slot Numbers!', badge: 'CH 05', accent: '#0d9488', startLevel: 81, endLevel: 100 },
-  { id: 6, title: 'Cross-Cut Awakening', subtitle: '3×2 Cross-Cut • Unnumbered Board', badge: 'CH 06', accent: '#059669', startLevel: 101, endLevel: 120 },
-  { id: 7, title: 'Double Blades', subtitle: '4×2 Cross-Cut (8 pcs) • No Guides', badge: 'CH 07', accent: '#dc2626', startLevel: 121, endLevel: 140 },
-  { id: 8, title: 'Narrow Ribbons', subtitle: '8 Fine Strips • Pure Visual Fit', badge: 'CH 08', accent: '#9333ea', startLevel: 141, endLevel: 160 },
-  { id: 9, title: 'Scorched Archive', subtitle: '8 Flipped Strips • 🔥 Burned Pieces', badge: 'CH 09', accent: '#ea580c', startLevel: 161, endLevel: 180 },
-  { id: 10, title: 'Ninefold Embers', subtitle: '3×3 Grid (9 pcs) • 🔥 Burned Edges', badge: 'CH 10', accent: '#ca8a04', startLevel: 181, endLevel: 200 },
-  { id: 11, title: 'Rain-Soaked Vault', subtitle: '4×3 Grid • 🕵️ Blind Start • 💧 Water', badge: 'CH 11', accent: '#0284c7', startLevel: 201, endLevel: 220 },
-  { id: 12, title: 'Flooded Folios', subtitle: '4×3 Flipped • 🕵️ Blind • 💧🔥 Damaged', badge: 'CH 12', accent: '#6d28d9', startLevel: 221, endLevel: 240 },
-  { id: 13, title: 'Dust & Grime', subtitle: '9 Fine Strips • 🕵️ Blind • 🟤 Dirty', badge: 'CH 13', accent: '#78350f', startLevel: 241, endLevel: 260 },
-  { id: 14, title: 'Stained Threads', subtitle: '10 Flipped • 🕵️ Blind • 🟤💧 Stained', badge: 'CH 14', accent: '#c2410c', startLevel: 261, endLevel: 280 },
-  { id: 15, title: 'Faded Ink', subtitle: '5×3 Grid • 🕵️ Blind • 🌫️ Unreadable', badge: 'CH 15', accent: '#475569', startLevel: 281, endLevel: 300 },
-  { id: 16, title: 'Missing Evidence', subtitle: '4×4 Grid • 🕵️ Blind • ❓ 1 Missing', badge: 'CH 16', accent: '#7e22ce', startLevel: 301, endLevel: 320 },
-  { id: 17, title: 'Lost Fragments', subtitle: '4×4 Flipped • 🕵️ Blind + 1 Missing', badge: 'CH 17', accent: '#9f1239', startLevel: 321, endLevel: 340 },
-  { id: 18, title: 'Grand Curator', subtitle: '5×4 Grid • 🕵️ Blind • ❓ 2 Missing', badge: 'CH 18', accent: '#15803d', startLevel: 341, endLevel: 360 },
-  { id: 19, title: 'Labyrinth of Ashes', subtitle: '5×4 Flipped • 🕵️ Blind + 2 Missing', badge: 'CH 19', accent: '#b45309', startLevel: 361, endLevel: 380 },
-  { id: 20, title: 'Eternal Archive', subtitle: '6×4 Legendary • 🕵️ Blind • 3 Missing!', badge: 'CH 20', accent: '#d97706', startLevel: 381, endLevel: 400 },
+const GRIDS: Array<[number, number]> = [
+  [3, 2],
+  [4, 2],
+  [3, 3],
+  [4, 3],
+  [5, 3],
+  [4, 4],
+  [5, 4],
+  [6, 4],
 ];
 
 /**
- * Progressive 4-Tier Difficulty Curve across all 400 levels:
- *  - Lv   1–80:  Increasing piece counts (4 -> 7 strips, numbered slot guides ON)
- *  - Lv  81–160: Slot number guides REMOVED (pure visual alignment) + Cross-cut grids
- *  - Lv 161–300: Forensic physical damages introduced (Burned -> Water -> Dirty -> Faded)
- *  - Lv 301–400: Master Forensic Archive (Hidden guides + All damages + 1–3 Missing Pieces!)
+ * Difficulty curve.
+ *  - Levels 1-20 teach one tool at a time, a new one every two or three levels.
+ *  - From level 21 the levels move in waves of ten: calm, then harder, with a
+ *    "Tough one" on every 5th level and an "Expert" on every 10th.
+ *  - Piece counts rise slowly underneath the wave (t goes 0 -> 1 by level 300).
  */
-export function getShredConfigForLevel(levelNumber: number): ShredConfig {
-  // Varied irregular strip/square/rectangle proportions on alternating & varied levels
-  const irregularCuts = levelNumber >= 2 && levelNumber % 3 !== 1;
-  const withShape = (cfg: ShredConfig): ShredConfig => ({
-    ...cfg,
-    irregularCuts,
-  });
+export function getShredConfigForLevel(level: number): ShredConfig {
+  const make = (cols: number, rows: number, extra: Partial<ShredConfig> = {}): ShredConfig => {
+    const pieces = cols * rows;
+    const blind = Boolean(extra.skipIntactPreview);
+    return {
+      mode: rows > 1 ? 'cross-cut' : extra.allowRotation ? 'rotated-strip' : 'strip',
+      cols,
+      rows,
+      allowRotation: false,
+      maxMistakes: 3 + Math.floor(pieces / 6),
+      previewSeconds: blind ? 0 : 3,
+      irregularCuts: level > 3 && level % 3 !== 1,
+      hideSlotNumbers: level > 4,
+      tier: 'normal',
+      ...extra,
+    };
+  };
+  const flip = { allowRotation: true };
+  const blind = { skipIntactPreview: true };
 
-  if (levelNumber <= 10) {
-    return withShape({ mode: 'strip', cols: 4, rows: 1, allowRotation: false, maxMistakes: 3, previewSeconds: 3 });
+  switch (level) {
+    case 1: return make(4, 1);
+    case 2: return make(5, 1);
+    case 3: return make(5, 1);
+    case 4: return make(3, 2); // new: grid cut
+    case 5: return make(5, 1, flip); // new: flipped strips
+    case 6: return make(6, 1);
+    case 7: return make(4, 2);
+    case 8: return make(5, 1, { decoyCount: 2 }); // new: strays from another paper
+    case 9: return make(6, 1, flip);
+    case 10: return make(3, 3, { tier: 'tough' });
+    case 11: return make(6, 1);
+    case 12: return make(7, 1, { damages: ['burned'] }); // new: burned
+    case 13: return make(4, 2, { decoyCount: 2 });
+    case 14: return make(3, 2, blind); // new: no preview
+    case 15: return make(4, 3, { tier: 'tough' });
+    case 16: return make(7, 1);
+    case 17: return make(4, 2, flip);
+    case 18: return make(6, 1, { decoyCount: 3, ...flip });
+    case 19: return make(3, 3, { damages: ['burned'] });
+    case 20: return make(4, 3, { tier: 'expert', decoyCount: 2 });
   }
-  if (levelNumber <= 25) {
-    return withShape({ mode: 'strip', cols: 5, rows: 1, allowRotation: false, maxMistakes: 3, previewSeconds: 3 });
+
+  const t = Math.min(1, (level - 20) / 280);
+  const up = (from: number, to: number) => Math.round(from + (to - from) * t);
+  const grid = (from: number, to: number) => GRIDS[up(from, to)];
+  const late = level > 90;
+  const two = (a: DamageEffect, b: DamageEffect): DamageEffect[] => (late ? [a, b] : [a]);
+
+  switch (level % 10) {
+    case 1: return make(up(6, 9), 1);
+    case 2: return make(...grid(1, 4), level === 22 ? { damages: ['water'] } : {}); // new: water
+    case 3: return make(up(6, 10), 1, flip);
+    case 4: return make(...grid(0, 3), { decoyCount: up(2, 5) });
+    case 5: return make(...grid(3, 5), { tier: 'tough', damages: two('burned', 'dirty'), ...(late ? flip : {}) });
+    case 6: return make(...grid(0, 2));
+    case 7: return make(...grid(1, 4), { ...blind, missingCount: 1 }); // new at 27: lost piece
+    case 8: return make(up(7, 10), 1, { damages: two('water', 'faded'), ...(late ? flip : {}) });
+    case 9: return make(...grid(1, 4), { ...flip, decoyCount: up(0, 3) });
+    default:
+      return make(...grid(4, 7), {
+        tier: 'expert',
+        ...blind,
+        ...(late ? flip : {}),
+        damages: late ? ['burned', 'water', 'dirty'] : ['burned', 'water'],
+        missingCount: up(0, 3),
+      });
   }
-  if (levelNumber <= 40) {
-    return withShape({ mode: 'strip', cols: 6, rows: 1, allowRotation: false, maxMistakes: 3, previewSeconds: 3 });
-  }
-  if (levelNumber <= 60) {
-    return withShape({ mode: 'rotated-strip', cols: 6, rows: 1, allowRotation: true, maxMistakes: 3, previewSeconds: 3 });
-  }
-  if (levelNumber <= 80) {
-    return withShape({ mode: 'strip', cols: 7, rows: 1, allowRotation: false, maxMistakes: 3, previewSeconds: 3 });
-  }
-  // === TIER 2: SLOT NUMBERS REMOVED (LV 81+) ===
-  if (levelNumber <= 100) {
-    return withShape({ mode: 'rotated-strip', cols: 7, rows: 1, allowRotation: true, maxMistakes: 3, previewSeconds: 3, hideSlotNumbers: true });
-  }
-  if (levelNumber <= 120) {
-    return withShape({ mode: 'cross-cut', cols: 3, rows: 2, allowRotation: false, maxMistakes: 3, previewSeconds: 3.5, hideSlotNumbers: true });
-  }
-  if (levelNumber <= 140) {
-    return withShape({ mode: 'cross-cut', cols: 4, rows: 2, allowRotation: false, maxMistakes: 3, previewSeconds: 3.5, hideSlotNumbers: true });
-  }
-  if (levelNumber <= 160) {
-    return withShape(
-      levelNumber % 2 === 0
-        ? { mode: 'strip', cols: 8, rows: 1, allowRotation: false, maxMistakes: 3, previewSeconds: 3.5, hideSlotNumbers: true }
-        : { mode: 'cross-cut', cols: 4, rows: 2, allowRotation: true, maxMistakes: 3, previewSeconds: 3.5, hideSlotNumbers: true }
-    );
-  }
-  // === TIER 3: BURNED, WATER, DIRTY, FADED FORENSIC DAMAGES (LV 161–300) ===
-  if (levelNumber <= 180) {
-    return withShape({ mode: 'rotated-strip', cols: 8, rows: 1, allowRotation: true, maxMistakes: 4, previewSeconds: 3.5, hideSlotNumbers: true, damages: ['burned'] });
-  }
-  if (levelNumber <= 200) {
-    return withShape({ mode: 'cross-cut', cols: 3, rows: 3, allowRotation: levelNumber > 190, maxMistakes: 4, previewSeconds: 3.5, hideSlotNumbers: true, damages: ['burned'] });
-  }
-  // === TIER 3B: BLIND START (NO INTACT PREVIEW) + WATER, DIRTY, FADED (LV 201–300) ===
-  if (levelNumber <= 220) {
-    return withShape({ mode: 'cross-cut', cols: 4, rows: 3, allowRotation: false, maxMistakes: 4, previewSeconds: 0, hideSlotNumbers: true, skipIntactPreview: true, damages: ['water'] });
-  }
-  if (levelNumber <= 240) {
-    return withShape({ mode: 'cross-cut', cols: 4, rows: 3, allowRotation: true, maxMistakes: 4, previewSeconds: 0, hideSlotNumbers: true, skipIntactPreview: true, damages: ['water', 'burned'] });
-  }
-  if (levelNumber <= 260) {
-    return withShape({ mode: 'strip', cols: 9, rows: 1, allowRotation: levelNumber > 250, maxMistakes: 4, previewSeconds: 0, hideSlotNumbers: true, skipIntactPreview: true, damages: ['dirty'] });
-  }
-  if (levelNumber <= 280) {
-    return withShape({ mode: 'rotated-strip', cols: 10, rows: 1, allowRotation: true, maxMistakes: 4, previewSeconds: 0, hideSlotNumbers: true, skipIntactPreview: true, damages: ['dirty', 'water'] });
-  }
-  if (levelNumber <= 300) {
-    return withShape({ mode: 'cross-cut', cols: 5, rows: 3, allowRotation: levelNumber > 290, maxMistakes: 4, previewSeconds: 0, hideSlotNumbers: true, skipIntactPreview: true, damages: ['faded', 'dirty', 'burned'] });
-  }
-  // === TIER 4: BLIND START + ALL DAMAGES + PERMANENTLY MISSING PIECES (LV 301–400) ===
-  if (levelNumber <= 320) {
-    return withShape({ mode: 'cross-cut', cols: 4, rows: 4, allowRotation: false, maxMistakes: 5, previewSeconds: 0, hideSlotNumbers: true, skipIntactPreview: true, damages: ['burned', 'water'], missingCount: 1 });
-  }
-  if (levelNumber <= 340) {
-    return withShape({ mode: 'cross-cut', cols: 4, rows: 4, allowRotation: true, maxMistakes: 5, previewSeconds: 0, hideSlotNumbers: true, skipIntactPreview: true, damages: ['water', 'dirty', 'faded'], missingCount: 1 });
-  }
-  if (levelNumber <= 360) {
-    return withShape({ mode: 'cross-cut', cols: 5, rows: 4, allowRotation: false, maxMistakes: 5, previewSeconds: 0, hideSlotNumbers: true, skipIntactPreview: true, damages: ['burned', 'dirty', 'faded'], missingCount: 2 });
-  }
-  if (levelNumber <= 380) {
-    return withShape({ mode: 'cross-cut', cols: 5, rows: 4, allowRotation: true, maxMistakes: 5, previewSeconds: 0, hideSlotNumbers: true, skipIntactPreview: true, damages: ['burned', 'water', 'dirty', 'faded'], missingCount: 2 });
-  }
-  return withShape({ mode: 'cross-cut', cols: 6, rows: 4, allowRotation: levelNumber > 390, maxMistakes: 6, previewSeconds: 0, hideSlotNumbers: true, skipIntactPreview: true, damages: ['burned', 'water', 'dirty', 'faded'], missingCount: 3 });
 }
+
+function chapterSubtitle(id: number): string {
+  let max = 0;
+  for (let l = (id - 1) * 20 + 1; l <= id * 20; l++) {
+    const c = getShredConfigForLevel(l);
+    max = Math.max(max, c.cols * c.rows);
+  }
+  return `Up to ${max} pieces`;
+}
+
+export const CHAPTERS: ChapterMeta[] = [
+  { id: 1, title: 'First Fragments', subtitle: 'Learn the tools: flips, grids, fire and strays', badge: 'CH 01', accent: '#d97706', startLevel: 1, endLevel: 20 },
+  { id: 2, title: 'Paper & Ink', subtitle: 'Water damage and the first lost pieces', badge: 'CH 02', accent: '#b45309', startLevel: 21, endLevel: 40 },
+  { id: 3, title: 'Flipped Edges', subtitle: chapterSubtitle(3), badge: 'CH 03', accent: '#7c3aed', startLevel: 41, endLevel: 60 },
+  { id: 4, title: 'City Chronicles', subtitle: chapterSubtitle(4), badge: 'CH 04', accent: '#2563eb', startLevel: 61, endLevel: 80 },
+  { id: 5, title: 'The Quiet Desk', subtitle: chapterSubtitle(5), badge: 'CH 05', accent: '#0d9488', startLevel: 81, endLevel: 100 },
+  { id: 6, title: 'Cross-Cut Awakening', subtitle: chapterSubtitle(6), badge: 'CH 06', accent: '#059669', startLevel: 101, endLevel: 120 },
+  { id: 7, title: 'Double Blades', subtitle: chapterSubtitle(7), badge: 'CH 07', accent: '#dc2626', startLevel: 121, endLevel: 140 },
+  { id: 8, title: 'Narrow Ribbons', subtitle: chapterSubtitle(8), badge: 'CH 08', accent: '#9333ea', startLevel: 141, endLevel: 160 },
+  { id: 9, title: 'Scorched Archive', subtitle: chapterSubtitle(9), badge: 'CH 09', accent: '#ea580c', startLevel: 161, endLevel: 180 },
+  { id: 10, title: 'Ninefold Embers', subtitle: chapterSubtitle(10), badge: 'CH 10', accent: '#ca8a04', startLevel: 181, endLevel: 200 },
+  { id: 11, title: 'Rain-Soaked Vault', subtitle: chapterSubtitle(11), badge: 'CH 11', accent: '#0284c7', startLevel: 201, endLevel: 220 },
+  { id: 12, title: 'Flooded Folios', subtitle: chapterSubtitle(12), badge: 'CH 12', accent: '#6d28d9', startLevel: 221, endLevel: 240 },
+  { id: 13, title: 'Dust & Grime', subtitle: chapterSubtitle(13), badge: 'CH 13', accent: '#78350f', startLevel: 241, endLevel: 260 },
+  { id: 14, title: 'Stained Threads', subtitle: chapterSubtitle(14), badge: 'CH 14', accent: '#c2410c', startLevel: 261, endLevel: 280 },
+  { id: 15, title: 'Faded Ink', subtitle: chapterSubtitle(15), badge: 'CH 15', accent: '#475569', startLevel: 281, endLevel: 300 },
+  { id: 16, title: 'Missing Evidence', subtitle: chapterSubtitle(16), badge: 'CH 16', accent: '#7e22ce', startLevel: 301, endLevel: 320 },
+  { id: 17, title: 'Lost Fragments', subtitle: chapterSubtitle(17), badge: 'CH 17', accent: '#9f1239', startLevel: 321, endLevel: 340 },
+  { id: 18, title: 'Grand Curator', subtitle: chapterSubtitle(18), badge: 'CH 18', accent: '#15803d', startLevel: 341, endLevel: 360 },
+  { id: 19, title: 'Labyrinth of Ashes', subtitle: chapterSubtitle(19), badge: 'CH 19', accent: '#b45309', startLevel: 361, endLevel: 380 },
+  { id: 20, title: 'Eternal Archive', subtitle: chapterSubtitle(20), badge: 'CH 20', accent: '#d97706', startLevel: 381, endLevel: 400 },
+];
 
 // ============================================================================
 // HANDCRAFTED SIGNATURE PUBLIC DOMAIN HISTORICAL LETTERS (12 CORE TREASURES)
@@ -150,7 +163,7 @@ const SIGNATURE_HISTORICAL: Array<Omit<HistoricalLetter, 'levelNumber' | 'chapte
     closing: 'Your humble servant,',
     signature: 'Leonardo da Vinci',
     historicalFact: 'Written around age 30, this famous letter is widely regarded as the earliest surviving professional résumé in history.',
-    publicDomainNote: 'Public Domain — Leonardo da Vinci (1452–1519).',
+    publicDomainNote: 'Adapted and shortened from the public domain original. Leonardo da Vinci (1452–1519).',
   },
   {
     id: 'galileo-1610',
@@ -174,7 +187,7 @@ const SIGNATURE_HISTORICAL: Array<Omit<HistoricalLetter, 'levelNumber' | 'chapte
     closing: 'Most devotedly,',
     signature: 'Galileo Galilei',
     historicalFact: 'Galileo discovered Io, Europa, Ganymede, and Callisto through his handmade telescope in 1610.',
-    publicDomainNote: 'Public Domain — Galileo Galilei (1564–1642).',
+    publicDomainNote: 'Adapted and shortened from the public domain original. Galileo Galilei (1564–1642).',
   },
   {
     id: 'franklin-1752',
@@ -198,8 +211,8 @@ const SIGNATURE_HISTORICAL: Array<Omit<HistoricalLetter, 'levelNumber' | 'chapte
     ],
     closing: 'I am, with great respect,',
     signature: 'B. Franklin',
-    historicalFact: 'Franklin’s letter to the Royal Society proved lightning and electricity were the same phenomenon.',
-    publicDomainNote: 'Public Domain — Benjamin Franklin (1706–1790).',
+    historicalFact: 'Franklin never says in the letter that he flew the kite himself. A scientist in St. Petersburg was killed trying something similar the next year.',
+    publicDomainNote: 'Adapted and shortened from the public domain original. Benjamin Franklin (1706–1790).',
   },
   {
     id: 'elizabeth-1588',
@@ -223,7 +236,7 @@ const SIGNATURE_HISTORICAL: Array<Omit<HistoricalLetter, 'levelNumber' | 'chapte
     closing: 'Given under our Royal Hand,',
     signature: 'Elizabeth R.',
     historicalFact: 'Delivered on horseback as the Spanish Armada approached England, becoming one of England’s most famous speeches.',
-    publicDomainNote: 'Public Domain — Queen Elizabeth I (1533–1603).',
+    publicDomainNote: 'Adapted and shortened from the public domain original. Queen Elizabeth I (1533–1603).',
   },
   {
     id: 'douglass-1848',
@@ -248,7 +261,7 @@ const SIGNATURE_HISTORICAL: Array<Omit<HistoricalLetter, 'levelNumber' | 'chapte
     closing: 'With no malice, only truth,',
     signature: 'Frederick Douglass',
     historicalFact: 'Published on the 10th anniversary of Douglass’s escape from slavery and reprinted across America and Europe.',
-    publicDomainNote: 'Public Domain — Frederick Douglass (1818–1895).',
+    publicDomainNote: 'Adapted and shortened from the public domain original. Frederick Douglass (1818–1895).',
   },
   {
     id: 'lincoln-1864',
@@ -273,7 +286,7 @@ const SIGNATURE_HISTORICAL: Array<Omit<HistoricalLetter, 'levelNumber' | 'chapte
     closing: 'Yours, very sincerely and respectfully,',
     signature: 'A. Lincoln',
     historicalFact: 'Praised alongside the Gettysburg Address as a masterpiece of concise American prose.',
-    publicDomainNote: 'Public Domain — Abraham Lincoln (1809–1865).',
+    publicDomainNote: 'Adapted and shortened from the public domain original. Abraham Lincoln (1809–1865).',
   },
   {
     id: 'beethoven-1802',
@@ -297,7 +310,7 @@ const SIGNATURE_HISTORICAL: Array<Omit<HistoricalLetter, 'levelNumber' | 'chapte
     closing: 'With joy I hasten to meet my music,',
     signature: 'Ludwig van Beethoven',
     historicalFact: 'Found hidden inside Beethoven’s desk after his death in 1827, revealing the courage behind his symphonies.',
-    publicDomainNote: 'Public Domain — Ludwig van Beethoven (1770–1827).',
+    publicDomainNote: 'Adapted and shortened from the public domain original. Ludwig van Beethoven (1770–1827).',
   },
   {
     id: 'austen-1813',
@@ -321,7 +334,7 @@ const SIGNATURE_HISTORICAL: Array<Omit<HistoricalLetter, 'levelNumber' | 'chapte
     closing: 'Ever yours affectionately,',
     signature: 'Jane Austen',
     historicalFact: 'Celebrates the exact week Pride and Prejudice arrived in print in January 1813.',
-    publicDomainNote: 'Public Domain — Jane Austen (1775–1817).',
+    publicDomainNote: 'Adapted and shortened from the public domain original. Jane Austen (1775–1817).',
   },
   {
     id: 'vangogh-1888',
@@ -345,7 +358,7 @@ const SIGNATURE_HISTORICAL: Array<Omit<HistoricalLetter, 'levelNumber' | 'chapte
     closing: 'With a warm handshake,',
     signature: 'Vincent',
     historicalFact: 'Vincent wrote over 650 letters to his brother Theo—a timeless portrait of artistic devotion.',
-    publicDomainNote: 'Public Domain — Vincent van Gogh (1853–1890).',
+    publicDomainNote: 'Adapted and shortened from the public domain original. Vincent van Gogh (1853–1890).',
   },
   {
     id: 'darwin-1859',
@@ -370,7 +383,7 @@ const SIGNATURE_HISTORICAL: Array<Omit<HistoricalLetter, 'levelNumber' | 'chapte
     closing: 'Ever yours sincerely,',
     signature: 'Ch. Darwin',
     historicalFact: 'Darwin refined his notes for two decades before sharing On the Origin of Species in 1859.',
-    publicDomainNote: 'Public Domain — Charles Darwin (1809–1882).',
+    publicDomainNote: 'Adapted and shortened from the public domain original. Charles Darwin (1809–1882).',
   },
   {
     id: 'tesla-1899',
@@ -395,7 +408,7 @@ const SIGNATURE_HISTORICAL: Array<Omit<HistoricalLetter, 'levelNumber' | 'chapte
     closing: 'Recorded at midnight,',
     signature: 'Nikola Tesla',
     historicalFact: 'In Colorado Springs in 1899, Tesla documented terrestrial stationary waves decades before global wireless networks.',
-    publicDomainNote: 'Public Domain — Nikola Tesla (1856–1943, 1899 notes).',
+    publicDomainNote: 'Adapted and shortened from the public domain original. Nikola Tesla (1856–1943, 1899 notes).',
   },
   {
     id: 'curie-1898',
@@ -415,12 +428,12 @@ const SIGNATURE_HISTORICAL: Array<Omit<HistoricalLetter, 'levelNumber' | 'chapte
     paragraphs: [
       'After months of refining tons of pitchblende ore in our modest shed, Pierre and I believe we have isolated a new, extraordinarily active chemical element.',
       'We propose to name this new substance Radium. In the quiet darkness of the laboratory, its tiny glass vials shine with a spontaneous, fairy-like bluish luminescence.',
-      'Nothing in life is to be feared, it is only to be understood. Now is the time to understand more, so that we may fear less.',
+      'We ask the Academy to examine our results, and to excuse the smallness of the sample. The rest is still hidden in many sacks of ore.',
     ],
     closing: 'Respectfully submitted,',
     signature: 'Marie Curie',
     historicalFact: 'Marie Curie was the first person to win two Nobel Prizes in two different sciences (Physics & Chemistry).',
-    publicDomainNote: 'Public Domain — Marie Curie (1867–1934, 1898 note).',
+    publicDomainNote: 'Adapted and shortened from the public domain original. Marie Curie (1867–1934, 1898 note).',
   },
 ];
 
@@ -503,11 +516,55 @@ const EXTRA_HISTORICAL_ARCHIVES = [
   { author: 'Wolfgang A. Mozart', year: 'August 1781', location: 'Vienna, Austria', style: 'parchment' as PaperStyle, ornament: 'music' as const, seal: '#991b1b', title: 'Melodies in Vienna', salutation: 'Dearest Father,', body: ['This city is truly the finest land in the world for my craft, where even a quiet walk through the park fills my head with counterpoint.', 'Passions, whether violent or gentle, must never be expressed to the point of ugliness—music must always remain pleasing to the ear.', 'I am working through the morning hours so the new quartet may shine with effortless grace.'], fact: 'Mozart’s letters to his father Leopold capture the warmth, humor, and craft of 18th-century Vienna.' },
   { author: 'Isaac Newton', year: 'February 1676', location: 'Cambridge, England', style: 'parchment' as PaperStyle, ornament: 'compass' as const, seal: '#2d3b4e', title: 'On the Shoulders of Giants', salutation: 'Worthy Sir,', body: ['What Descartes did was a good step, and you have added much several ways, especially in taking the colors of thin plates into philosophical consideration.', 'If I have seen further than others, it is by standing upon the shoulders of giants who measured light and motion before me.', 'Truth is ever to be found in simplicity, and not in the multiplicity and confusion of things.'], fact: 'Newton’s 1676 letter to Robert Hooke popularized the enduring phrase "standing on the shoulders of giants."' },
   { author: 'Alexander von Humboldt', year: 'June 1802', location: 'Chimborazo, Andes', style: 'notebook' as PaperStyle, ornament: 'leaf' as const, seal: '#1f5e3b', title: 'The Web of Nature', salutation: 'My Dear Friend,', body: ['From the warm palms of the valley to the lichens clinging beside eternal snow, every zone of altitude reveals a living mirror of Earth’s climates.', 'Nature is not a scattered catalog of isolated curiosities, but a single woven fabric bound together by subtle threads of air, stone, and life.', 'My barometers and sketchbooks are full, yet wonder grows faster than ink can record.'], fact: 'Humboldt’s Andean field journals inspired Darwin and laid the foundations of modern ecology.' },
-  { author: 'Emily Dickinson', year: 'April 1862', location: 'Amherst, Massachusetts', style: 'victorian' as PaperStyle, ornament: 'quill' as const, seal: '#5c2626', title: 'Are My Verses Alive?', salutation: 'Mr. Higginson,', body: ['Are you too deeply occupied to say if my verse is alive? The mind is so near itself it cannot see distinctly, and I have none to ask.', 'Should you think it breathed—and had you the leisure to tell me—I should feel quick gratitude.', 'My companions are the hills, the sundown, and a dog as large as myself; they are better than beings because they know, but do not tell.'], fact: 'Dickinson wrote nearly 1,800 poems and hundreds of luminous letters from her quiet home in Amherst.' },
   { author: 'Michael Faraday', year: 'November 1831', location: 'Royal Institution, London', style: 'notebook' as PaperStyle, ornament: 'bolt' as const, seal: '#0f4c5c', title: 'A Spark From Magnetism', salutation: 'Dear Phillips,', body: ['I am busy just now again on electromagnetism, and think I have got hold of a good thing, though I cannot yet say whether it be a weed or a fish.', 'By plunging a simple bar magnet smoothly inside a coil of copper wire, the needle of my galvanometer leaped at once with an electric pulse.', 'Nothing is too wonderful to be true if it be consistent with the laws of nature.'], fact: 'Faraday’s 1831 discovery of electromagnetic induction powers virtually all modern electric generators.' },
   { author: 'Mary Shelley', year: 'October 1817', location: 'Marlow, England', style: 'victorian' as PaperStyle, ornament: 'quill' as const, seal: '#3b2e7e', title: 'From a Stormy Summer by the Lake', salutation: 'Dear Publisher,', body: ['The manuscript now completed began during an uncommonly wet summer beside Lake Geneva, when four friends promised each other a tale of wonder.', 'Every invention carries a moral echo, asking not only what human hands can build, but how tenderly we care for what we bring into the world.', 'I enclose the revised chapters written in fair hand for your careful perusal.'], fact: 'Mary Shelley drafted Frankenstein at age 18 during the famously stormy "Year Without a Summer" in 1816.' },
   { author: 'Jules Verne', year: 'September 1865', location: 'Paris, France', style: 'telegram' as PaperStyle, ornament: 'compass' as const, seal: '#1e3a5f', title: 'Voyages Beyond the Map', salutation: 'Dear Hetzel,', body: ['Anything one man can imagine, other men will one day make real—whether beneath twenty thousand leagues of ocean or soaring toward the moon.', 'I have checked every tide chart, submarine buoyancy table, and lunar trajectory so that our fiction rests firmly upon honest science.', 'Adventure begins the moment curiosity outruns fear.'], fact: 'Verne’s meticulous scientific notebooks anticipated submarines, space capsules, and global travel.' },
 ];
+
+/** Short true stories shown after everyday papers. */
+const EVERYDAY_FACTS: Record<string, string[]> = {
+  receipt: [
+    'Receipt paper has no ink. It is coated so that heat turns it black, which is why a receipt goes dark on a hot dashboard.',
+    'The cash register was patented in 1883 by a saloon owner, James Ritty, who was tired of staff pocketing the takings.',
+    'The first item ever sold by barcode scanner was a pack of chewing gum, in Ohio in 1974.',
+    'Some of the oldest writing in the world is receipts: Sumerian clay tablets that count sheep, barley and beer.',
+    'Prices ending in .99 work because we read from the left. The first digit does most of the talking.',
+    'Thermal receipts fade in a few years. If you need one for a warranty, take a photo of it.',
+  ],
+  'shopping-list': [
+    'Michelangelo drew his shopping list. The helper could not read, so he sketched the bread, the fish and the wine.',
+    'People who shop with a list tend to buy less that they did not plan to.',
+    'The spiral-bound notebook is younger than the telephone. It appeared in the 1920s.',
+    'In 1633 a letter to an English country house asked for pewter spoons, a frying pan and greenfish. It turned up there almost 400 years later.',
+    'Writing something by hand helps you remember it, even if you forget to take the list with you.',
+  ],
+  'study-notes': [
+    'Students who write notes by hand often remember ideas better than those who type, because they have to choose what matters.',
+    'The highlighter pen has been around since the 1960s. Rereading highlighted text is one of the weaker ways to study; testing yourself works better.',
+    'The holes in loose-leaf paper come from the hole punch, patented in Germany in 1886.',
+    'Spacing revision over several days beats one long night. This has been tested since the 1880s.',
+    'The equals sign was invented in 1557 by Robert Recorde, who said no two things can be more equal than parallel lines.',
+  ],
+  newspaper: [
+    'The first regularly printed newspaper appeared in Strasbourg in 1605.',
+    'In 1835 a New York paper reported bat-people living on the Moon. Sales went up.',
+    'Newsprint yellows because of lignin, the stuff that makes wood stiff. Paper made from cotton stays white for centuries.',
+    'Headline writers count letters. That is why papers love short words like “row”, “bid” and “probe”.',
+    'Weather maps have been printed in newspapers since 1875, when The Times ran the first one.',
+    'The dots in old newspaper pictures are called halftone. Big dots look dark, small dots look light.',
+  ],
+  'modern-letter': [
+    'The first postage stamp, the Penny Black, went on sale in Britain in 1840. Before that, the person who received the letter usually paid.',
+    'Red and blue stripes on the edge told every sorter that this letter goes by plane.',
+    'The first official airmail by aeroplane flew in India in 1911, about ten kilometres in 13 minutes.',
+    'Children wrote to Santa so often that several countries gave him his own postcode. Canada’s is H0H 0H0.',
+    'A letter from the front line of the First World War usually arrived in Britain within two days.',
+  ],
+};
+const factFor = (kind: string, idx: number): string => {
+  const list = EVERYDAY_FACTS[kind];
+  return list[idx % list.length];
+};
 
 const SEASONS_YEARS = [
   'Spring 2024', 'Autumn 2024', 'Winter 2025', 'Summer 2025',
@@ -532,40 +589,91 @@ function getChapterForLevel(levelNumber: number): ChapterMeta {
   );
 }
 
-/**
- * Generates all 400 unique, progressive documents deterministically:
- * - Levels 1-6 showcase all 6 distinct realistic paper substrates right away!
- * - Handcrafted Public Domain historical letters shine across early milestones.
- * - All 400 levels have distinct content, matching paper material, and smoothly rising difficulty.
- */
+type Slot =
+  | { kind: 'signature'; i: number; pass: number }
+  | { kind: 'picture'; doc: PictureDoc; pass: number }
+  | { kind: DocumentCategory; pass: number };
+
+/** Opening levels are hand-picked so that every early level looks different. */
+const OPENING = [
+  'sig:davinci-1482', 'photo-cat', 'shopping-list', 'lincoln-bedell-1860', 'poster-moon',
+  'receipt', 'wright-telegram-1903', 'photo-plane', 'map-treasure', 'newspaper',
+  'eanasir-1750', 'study-notes', 'poster-paris-1889', 'modern-letter', 'twain-1897',
+  'plan-flyer', 'sig:galileo-1610', 'map-southpole', 'amundsen-1910', 'sky-orion',
+  'keats-1819', 'receipt', 'poster-circus', 'music-ode', 'photo-canyon',
+  'sig:elizabeth-1588', 'plan-airscrew', 'severa-100', 'chess-1851', 'photo-earth-day',
+];
+
+const SHORT_KINDS: DocumentCategory[] = ['receipt', 'newspaper', 'modern-letter', 'study-notes', 'shopping-list'];
+
+/** Order of all 400 documents. No document comes back before level 107, and then with a harder cut. */
+function planCampaign(): Slot[] {
+  const slots: Slot[] = [];
+  const byId = new Map(PICTURE_DOCS.map((p) => [p.id, p]));
+  const usedPic = new Set<string>();
+  const usedSig = new Set<number>();
+  let shortIdx = 0;
+
+  for (const key of OPENING) {
+    if (key.startsWith('sig:')) {
+      const i = SIGNATURE_HISTORICAL.findIndex((s) => s.id === key.slice(4));
+      usedSig.add(i);
+      slots.push({ kind: 'signature', i, pass: 1 });
+    } else if (byId.has(key)) {
+      usedPic.add(key);
+      slots.push({ kind: 'picture', doc: byId.get(key)!, pass: 1 });
+    } else {
+      slots.push({ kind: key as DocumentCategory, pass: 1 });
+    }
+  }
+
+  for (let pass = 1; slots.length < 400; pass++) {
+    const letters = PICTURE_DOCS.filter((p) => p.category === 'historical' && !(pass === 1 && usedPic.has(p.id)));
+    const art = PICTURE_DOCS.filter((p) => p.category !== 'historical' && !(pass === 1 && usedPic.has(p.id)));
+    // spread photos, maps, posters, plans and music evenly
+    const groups = new Map<string, PictureDoc[]>();
+    for (const p of art) groups.set(p.category, [...(groups.get(p.category) ?? []), p]);
+    const mixed: PictureDoc[] = art
+      .map((p) => {
+        const g = groups.get(p.category)!;
+        return { p, k: (g.indexOf(p) + 0.5) / g.length };
+      })
+      .sort((x, y) => x.k - y.k)
+      .map((x) => x.p);
+    const sigs = SIGNATURE_HISTORICAL.map((_, i) => i).filter((i) => !(pass === 1 && usedSig.has(i)));
+    let li = 0;
+    let ai = 0;
+    let si = 0;
+    let extra = EXTRA_HISTORICAL_ARCHIVES.length;
+    let step = 0;
+    while (slots.length < 400 && (li < letters.length || ai < mixed.length || si < sigs.length)) {
+      const turn = step++ % 5;
+      if ((turn === 0 || turn === 3) && li < letters.length) {
+        slots.push({ kind: 'picture', doc: letters[li++], pass });
+      } else if (turn === 1 && ai < mixed.length) {
+        slots.push({ kind: 'picture', doc: mixed[ai++], pass });
+      } else if (turn === 2) {
+        slots.push({ kind: SHORT_KINDS[shortIdx++ % SHORT_KINDS.length], pass });
+      } else if (turn === 4 && si < sigs.length && step % 2 === 0) {
+        slots.push({ kind: 'signature', i: sigs[si++], pass });
+      } else if (turn === 4 && extra > 0) {
+        extra--;
+        slots.push({ kind: 'historical', pass });
+      } else if (ai < mixed.length) {
+        slots.push({ kind: 'picture', doc: mixed[ai++], pass });
+      } else if (si < sigs.length) {
+        slots.push({ kind: 'signature', i: sigs[si++], pass });
+      }
+    }
+  }
+  return slots.slice(0, 400);
+}
+
+const CUT_NAMES = ['', '', ' · Second Cut', ' · Third Cut', ' · Fourth Cut'];
+
 function build400Campaign(): HistoricalLetter[] {
   const result: HistoricalLetter[] = [];
-
-  // Map signature historical letters to curated milestone slots in Chapters 1-3
-  const signatureMap = new Map<number, (typeof SIGNATURE_HISTORICAL)[number]>([
-    [1, SIGNATURE_HISTORICAL[0]],  // Leonardo da Vinci
-    [7, SIGNATURE_HISTORICAL[1]],  // Galileo
-    [10, SIGNATURE_HISTORICAL[2]], // Benjamin Franklin
-    [14, SIGNATURE_HISTORICAL[3]], // Queen Elizabeth I
-    [18, SIGNATURE_HISTORICAL[4]], // Frederick Douglass
-    [22, SIGNATURE_HISTORICAL[5]], // Abraham Lincoln
-    [28, SIGNATURE_HISTORICAL[6]], // Beethoven
-    [34, SIGNATURE_HISTORICAL[7]], // Jane Austen
-    [41, SIGNATURE_HISTORICAL[8]], // Van Gogh
-    [48, SIGNATURE_HISTORICAL[9]], // Darwin
-    [55, SIGNATURE_HISTORICAL[10]], // Tesla
-    [60, SIGNATURE_HISTORICAL[11]], // Marie Curie
-  ]);
-
-  // Document type rotation pattern so every chapter feels richly varied
-  const categoryCycle: DocumentCategory[] = [
-    'historical',
-    'receipt',
-    'shopping-list',
-    'study-notes',
-    'newspaper',
-    'modern-letter',
-  ];
+  const plan = planCampaign();
 
   let histIdx = 0;
   let recIdx = 0;
@@ -578,11 +686,15 @@ function build400Campaign(): HistoricalLetter[] {
     const chapter = getChapterForLevel(levelNumber);
     const shredConfig = getShredConfigForLevel(levelNumber);
 
-    // 1. Check handcrafted signature historical milestone
-    const sig = signatureMap.get(levelNumber);
-    if (sig) {
+    const slot = plan[levelNumber - 1];
+
+    if (slot.kind === 'signature') {
+      const sig = SIGNATURE_HISTORICAL[slot.i];
       result.push({
         ...sig,
+        id: `L${levelNumber}-${sig.id}`,
+        docKey: sig.id,
+        title: sig.title + CUT_NAMES[slot.pass],
         levelNumber,
         chapter: chapter.id,
         chapterTitle: chapter.title,
@@ -591,14 +703,12 @@ function build400Campaign(): HistoricalLetter[] {
       continue;
     }
 
-    // Determine category (Levels 2-6 specifically showcase Receipt, Shopping List, Study Notes, Newspaper, Modern Letter!)
-    let category: DocumentCategory;
-    if (levelNumber === 2) category = 'receipt';
-    else if (levelNumber === 3) category = 'shopping-list';
-    else if (levelNumber === 4) category = 'study-notes';
-    else if (levelNumber === 5) category = 'newspaper';
-    else if (levelNumber === 6) category = 'modern-letter';
-    else category = categoryCycle[(levelNumber + Math.floor(levelNumber / 7)) % categoryCycle.length];
+    if (slot.kind === 'picture') {
+      result.push(pictureToLetter(slot.doc, levelNumber, chapter, shredConfig, CUT_NAMES[slot.pass]));
+      continue;
+    }
+
+    const category: DocumentCategory = slot.kind;
 
     const city = CITIES[(levelNumber * 5) % CITIES.length];
     const seasonYear = SEASONS_YEARS[(levelNumber * 3) % SEASONS_YEARS.length];
@@ -623,12 +733,13 @@ function build400Campaign(): HistoricalLetter[] {
       const totVal = subVal + taxVal;
 
       result.push({
-        id: `doc-${levelNumber}-receipt`,
+        id: `L${levelNumber}-receipt`,
+        docKey: `receipt-${idx % RECEIPT_STORES.length}`,
         levelNumber,
         chapter: chapter.id,
         chapterTitle: chapter.title,
         category: 'receipt',
-        title: edition > 1 ? `${tpl.name} #${edition}` : tpl.name,
+        title: tpl.name,
         author: tpl.name,
         recipient: 'Customer Copy',
         year: seasonYear,
@@ -644,8 +755,8 @@ function build400Campaign(): HistoricalLetter[] {
         closing: 'Thank you!',
         signature: tpl.name,
         shredConfig,
-        historicalFact: `Thermal paper receipt #${String(levelNumber).padStart(3, '0')} from ${tpl.name} (${city}). Thermal receipts print via heat-sensitive coatings rather than liquid ink!`,
-        publicDomainNote: 'Original Game Artifact — Thermal Receipt Edition.',
+        historicalFact: factFor('receipt', idx),
+        publicDomainNote: 'Written for this game.',
         receiptData: {
           storeName: tpl.name,
           storeSubtitle: `${city} • ${tpl.sub}`,
@@ -668,10 +779,11 @@ function build400Campaign(): HistoricalLetter[] {
         checked: (i + idx) % 3 === 0,
         starred: (i + levelNumber) % 4 === 1,
       }));
-      const titleSuffix = edition > 1 ? ` (List #${edition})` : '';
+      const titleSuffix = '';
 
       result.push({
-        id: `doc-${levelNumber}-shopping`,
+        id: `L${levelNumber}-shopping`,
+        docKey: `shopping-${idx % SHOPPING_TEMPLATES.length}`,
         levelNumber,
         chapter: chapter.id,
         chapterTitle: chapter.title,
@@ -691,8 +803,8 @@ function build400Campaign(): HistoricalLetter[] {
         closing: tpl.note,
         signature: 'Kitchen Notepad',
         shredConfig,
-        historicalFact: `Handwritten spiral-notepad errands list #${levelNumber}. Notice how the blue horizontal lines, red margin, and checkboxes guide strip alignment!`,
-        publicDomainNote: 'Original Game Artifact — Handwritten Notepad Edition.',
+        historicalFact: factFor('shopping-list', idx),
+        publicDomainNote: 'Written for this game.',
         shoppingData: {
           headerNote: `${tpl.title}${edition > 1 ? ` #${edition}` : ''}`,
           items: rotatedItems,
@@ -702,11 +814,11 @@ function build400Campaign(): HistoricalLetter[] {
     } else if (category === 'study-notes') {
       const idx = studyIdx++;
       const tpl = STUDY_TOPICS[idx % STUDY_TOPICS.length];
-      const edition = Math.floor(idx / STUDY_TOPICS.length) + 1;
-      const partLabel = edition > 1 ? ` — Part ${edition}` : '';
+      const partLabel = '';
 
       result.push({
-        id: `doc-${levelNumber}-study`,
+        id: `L${levelNumber}-study`,
+        docKey: `study-${idx % STUDY_TOPICS.length}`,
         levelNumber,
         chapter: chapter.id,
         chapterTitle: chapter.title,
@@ -726,8 +838,8 @@ function build400Campaign(): HistoricalLetter[] {
         closing: tpl.formula,
         signature: tpl.subject,
         shredConfig,
-        historicalFact: `College-ruled loose-leaf lecture sheet #${levelNumber} (${tpl.subject}). The 3 binder punch holes, highlighter bands, and boxed equation act as tactile landmarks!`,
-        publicDomainNote: 'Original Educational Study Sheet — Public Science Concepts.',
+        historicalFact: factFor('study-notes', idx),
+        publicDomainNote: 'Written for this game.',
         studyData: {
           subject: `${tpl.subject} • SHEET ${levelNumber}`,
           dateLabel: seasonYear,
@@ -745,12 +857,13 @@ function build400Campaign(): HistoricalLetter[] {
       const histYear = HISTORICAL_ERA_YEARS[(levelNumber * 2) % HISTORICAL_ERA_YEARS.length];
 
       result.push({
-        id: `doc-${levelNumber}-news`,
+        id: `L${levelNumber}-news`,
+        docKey: `news-${idx % NEWSPAPER_STORIES.length}`,
         levelNumber,
         chapter: chapter.id,
         chapterTitle: chapter.title,
         category: 'newspaper',
-        title: edition > 1 ? `${tpl.headline} (Ed. ${edition})` : tpl.headline,
+        title: tpl.headline,
         author: tpl.masthead,
         recipient: 'Morning Readers',
         year: `${city}, ${histYear}`,
@@ -765,8 +878,8 @@ function build400Campaign(): HistoricalLetter[] {
         closing: tpl.weather,
         signature: tpl.masthead,
         shredConfig,
-        historicalFact: `Archival newsprint clipping from ${tpl.masthead} (${city}, ${histYear}). Two-column typography, masthead rules, and halftone engravings give newsprint its unmistakable tactile character.`,
-        publicDomainNote: 'Original Historical Press Edition — Public Domain Era Style.',
+        historicalFact: factFor('newspaper', idx),
+        publicDomainNote: 'Written for this game.',
         newspaperData: {
           masthead: tpl.masthead,
           editionLine: `${city.toUpperCase()}  •  VOL. ${edition + 12} NO. ${levelNumber}  •  ${histYear}  •  5 CENTS`,
@@ -782,15 +895,15 @@ function build400Campaign(): HistoricalLetter[] {
     } else if (category === 'modern-letter') {
       const idx = modIdx++;
       const tpl = MODERN_LETTERS[idx % MODERN_LETTERS.length];
-      const edition = Math.floor(idx / MODERN_LETTERS.length) + 1;
 
       result.push({
-        id: `doc-${levelNumber}-modern`,
+        id: `L${levelNumber}-modern`,
+        docKey: `modern-${idx % MODERN_LETTERS.length}`,
         levelNumber,
         chapter: chapter.id,
         chapterTitle: chapter.title,
         category: 'modern-letter',
-        title: edition > 1 ? `${tpl.title} — Note ${edition}` : tpl.title,
+        title: tpl.title,
         author: tpl.author,
         recipient: tpl.salutation.replace(',', ''),
         year: seasonYear,
@@ -805,8 +918,8 @@ function build400Campaign(): HistoricalLetter[] {
         closing: tpl.closing,
         signature: tpl.sig,
         shredConfig,
-        historicalFact: `Contemporary cotton-bond airmail letter #${levelNumber} sent from ${tpl.location}. Notice the crisp red-and-navy airmail border and postage stamp cancellation waves.`,
-        publicDomainNote: 'Original Literary Letter — Created for Shredded History.',
+        historicalFact: factFor('modern-letter', idx),
+        publicDomainNote: 'Written for this game.',
       });
     } else {
       // Historical Archive letter
@@ -817,12 +930,13 @@ function build400Campaign(): HistoricalLetter[] {
       const chosenStyle = edition === 1 ? tpl.style : styles[(idx + edition) % styles.length];
 
       result.push({
-        id: `doc-${levelNumber}-hist`,
+        id: `L${levelNumber}-hist`,
+        docKey: `hist-${idx % EXTRA_HISTORICAL_ARCHIVES.length}`,
         levelNumber,
         chapter: chapter.id,
         chapterTitle: chapter.title,
         category: 'historical',
-        title: edition > 1 ? `${tpl.title} (Folio ${edition})` : tpl.title,
+        title: tpl.title,
         author: tpl.author,
         recipient: 'Historical Archive',
         year: tpl.year,
@@ -839,7 +953,7 @@ function build400Campaign(): HistoricalLetter[] {
         signature: tpl.author,
         shredConfig,
         historicalFact: tpl.fact,
-        publicDomainNote: `Public Domain Archival Edition — ${tpl.author}.`,
+        publicDomainNote: `Adapted for this game from public domain writings of ${tpl.author}.`,
       });
     }
   }
@@ -847,14 +961,54 @@ function build400Campaign(): HistoricalLetter[] {
   return result;
 }
 
+export function pictureToLetter(
+  doc: PictureDoc,
+  levelNumber: number,
+  chapter: ChapterMeta,
+  shredConfig: ShredConfig,
+  suffix = ''
+): HistoricalLetter {
+  return {
+    id: `L${levelNumber}-${doc.id}`,
+    docKey: doc.id,
+    imageSrc: `./images/docs/${doc.id}.webp`,
+    levelNumber,
+    chapter: chapter.id,
+    chapterTitle: chapter.title,
+    category: doc.category,
+    title: doc.title + suffix,
+    author: doc.author,
+    recipient: doc.recipient,
+    year: doc.year,
+    location: doc.location,
+    paperStyle: 'parchment',
+    sealColor: '#8f2424',
+    sealInitial: doc.author[0],
+    ornament: 'quill',
+    headerLine: '',
+    salutation: '',
+    paragraphs: [],
+    closing: '',
+    signature: '',
+    shredConfig,
+    historicalFact: doc.fact,
+    publicDomainNote: doc.note,
+  };
+}
+
 export const HISTORICAL_LETTERS: HistoricalLetter[] = build400Campaign();
 
 export const CATEGORY_LABELS: Record<DocumentCategory | 'all', { label: string; icon: string }> = {
-  all: { label: 'All (400)', icon: '📚' },
-  historical: { label: 'Historical', icon: '📜' },
-  receipt: { label: 'Receipts', icon: '🧾' },
-  'shopping-list': { label: 'Lists', icon: '📝' },
-  'study-notes': { label: 'Study Notes', icon: '📓' },
-  newspaper: { label: 'News', icon: '📰' },
-  'modern-letter': { label: 'Modern', icon: '✉️' },
+  all: { label: 'All', icon: '' },
+  historical: { label: 'Letters', icon: '' },
+  photograph: { label: 'Photos', icon: '' },
+  map: { label: 'Maps & Stars', icon: '' },
+  poster: { label: 'Posters', icon: '' },
+  blueprint: { label: 'Plans', icon: '' },
+  music: { label: 'Music & Games', icon: '' },
+  receipt: { label: 'Receipts', icon: '' },
+  'shopping-list': { label: 'Lists', icon: '' },
+  'study-notes': { label: 'Study Notes', icon: '' },
+  newspaper: { label: 'News', icon: '' },
+  'modern-letter': { label: 'Airmail', icon: '' },
 };

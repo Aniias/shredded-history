@@ -1,6 +1,6 @@
 {
   "name": "shredded-history",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "description": "Mobile puzzle game where famous historical letters are shredded and reconstructed strip by strip. Built for Android & Google Play.",
   "type": "module",
@@ -19,7 +19,13 @@
     "@capacitor/haptics": "^8.0.0",
     "@capacitor/preferences": "^8.0.0",
     "@capacitor/status-bar": "^8.0.0",
-    "@capgo/native-purchases": "^8.11.2"
+    "@capgo/native-purchases": "^8.11.2",
+    "@fontsource/caveat": "^5.3.1",
+    "@fontsource/cinzel": "^5.3.1",
+    "@fontsource/cormorant-garamond": "^5.3.1",
+    "@fontsource/dancing-script": "^5.3.1",
+    "@fontsource/inter": "^5.3.2",
+    "@fontsource/special-elite": "^5.3.1"
   },
   "devDependencies": {
     "@capacitor/cli": "^8.7.1",

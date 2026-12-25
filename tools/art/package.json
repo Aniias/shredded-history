@@ -1,0 +1,27 @@
+{
+  "name": "shredded-history-art",
+  "private": true,
+  "type": "module",
+  "description": "Builds the picture documents in public/images/docs. Not part of the app bundle.",
+  "dependencies": {
+    "@fontsource/bebas-neue": "^5.0.0",
+    "@fontsource/caveat": "^5.0.0",
+    "@fontsource/cinzel": "^5.0.0",
+    "@fontsource/cormorant-garamond": "^5.0.0",
+    "@fontsource/homemade-apple": "^5.0.0",
+    "@fontsource/im-fell-english": "^5.0.0",
+    "@fontsource/limelight": "^5.0.0",
+    "@fontsource/pinyon-script": "^5.0.0",
+    "@fontsource/special-elite": "^5.0.0",
+    "@fontsource/la-belle-aurore": "^5.0.0",
+    "@fontsource/dancing-script": "^5.0.0",
+    "@fontsource/inter": "^5.0.0",
+    "@fontsource/courier-prime": "^5.0.0",
+    "d3-celestial": "^0.7.35",
+    "d3-geo": "^3.1.1",
+    "d3-geo-projection": "^4.0.0",
+    "topojson-client": "^3.1.0",
+    "vexflow": "^4.2.5",
+    "world-atlas": "^2.0.2"
+  }
+}

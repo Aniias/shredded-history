@@ -9,7 +9,7 @@ Everything below is ready to copy & paste straight into **Google Play Console**.
 - **App Name (max 30 chars):**
   `Shredded History: Paper Puzzle`
 - **Short Description (max 80 chars):**
-  `Reconstruct 400 shredded letters, receipts, notes & newspapers piece by piece.`
+  `Put shredded letters, photos and maps back together. Read what they hid.`
 - **Category:** `Games → Puzzle`
 - **Tags:** `Puzzle`, `Casual`, `Offline`, `Single player`, `Relaxing`
 - **Privacy Policy URL (Live via GitHub Pages):**
@@ -17,47 +17,51 @@ Everything below is ready to copy & paste straight into **Google Play Console**.
 
 ### Full Description (Copy-Paste)
 ```text
-Step up to the archivist’s desk, take a slow breath, and piece the past back together.
+Every paper here went through the shredder. Put it back together and find out what it says.
 
-In Shredded History, iconic historical letters and everyday paper artifacts are crafted on authentic textured paper, fed right through a mechanical shredder, and scattered across your restoration desk. Match torn paper fibers, ink lines, wax seals, barcodes, and margins to restore every document strip by strip!
+Lincoln answers an eleven-year-old who wants him to grow a beard. The Wright brothers wire home for Christmas. A man in ancient Ur is furious about a delivery of bad copper. Drag the strips into place, watch the cuts close, and read the true story behind each one.
 
-400 HANDCRAFTED PROGRESSIVE LEVELS
-• 20 themed chapters scaling smoothly from calming 4-strip warm-ups to 24-piece cross-cut master grids
-• Authentic paper materials matched to every document:
-  - Famous Public Domain Historical Letters (Da Vinci, Galileo, Lincoln, Beethoven, Austen, Van Gogh, Darwin, Tesla, Marie Curie & more)
-  - Thermal Store Receipts with serrated edges & barcodes
-  - Handwritten Spiral-Notepad Shopping Lists
-  - 3-Hole-Punched College Study Notes with highlighter & formulas
-  - Classic Two-Column Vintage Newspapers
-  - Modern Cotton Airmail Letters
+WHAT YOU WILL RESTORE
+• 27 real letters, telegrams and diary pages
+• Historic photographs, from a running cat in 1887 to the lights of Europe at night
+• Old maps, star charts, travel posters, machine plans and sheet music
+• Everyday papers too: receipts, shopping lists, lecture notes, newspapers and airmail
 
-4-TIER FORENSIC CHALLENGE PROGRESSION
-• Chapters 1–4: Learn tactile alignment as piece counts grow
-• Chapters 5–8: Slot number guides vanish — align purely by eye
-• Chapters 9–15: Burned edges, water stains, grime smudges & faded unreadable ink
-• Chapters 11–20: Blind Start mode (documents arrive already shredded!) and permanently missing pieces you must deduce around
+400 LEVELS THAT KEEP CHANGING
+• Strips, grids, upside-down pieces, and strays from another paper
+• Burned, soaked and faded sheets
+• Papers you never saw whole, and pieces that never came back
+• Calm levels between the tough ones, so you can breathe
 
-DESIGNED FOR CALM FOCUS & STRESS RELIEF
-• Choose your exact soundscape anytime: real-world Environmental Ambience (café, rainy window, mall, breeze) that changes per document, Calming Focus Music, or pure Silence
-• Instant Dark Mode (Midnight Desk) & Light Mode (Sunlit Studio)
-• Automatic Mid-Level Save — close the app anytime and resume your exact desk
-• Built-in Paper Studio — write, style, shred, and reconstruct your own documents
-• Plays 100% offline!
+COME BACK TOMORROW
+• A new daily letter, free of hearts, with a streak to keep
+• Twelve museum rooms to fill
+• Desk mats to collect
+• A studio where you write a note, shred it, and hand the phone to a friend
+
+FAIR BY DESIGN
+• Winning never costs a heart
+• No ads in the middle of a puzzle
+• Plays offline
+• Your progress stays on your phone
 ```
 
 ---
 
 ## 2. Google Play Billing SKUs (Monetize → Products → In-app products)
 
-Create these exact 5 Product IDs in Play Console to activate real-money Android IAP:
+Create these exact Product IDs in Play Console. The game hides any item Google Play does not know, so the last three stay invisible until you add them:
 
 | Product ID (SKU) | Type | Suggested Price | Title |
 | :--- | :--- | :---: | :--- |
 | `com.shreddedhistory.archivist_bundle` | One-time (Non-consumable) | `$5.99` | Grand Archivist Bundle |
-| `com.shreddedhistory.remove_ads` | One-time (Non-consumable) | `$2.99` | Remove Interstitial Ads |
-| `com.shreddedhistory.unlimited_lives` | One-time (Non-consumable) | `$4.99` | Infinite Hearts Pass |
-| `com.shreddedhistory.hints_10` | Consumable | `$1.99` | 10 Archivist Hints |
-| `com.shreddedhistory.hearts_5` | Consumable | `$0.99` | Full Hearts Refill |
+| `com.shreddedhistory.remove_ads` | One-time (Non-consumable) | `$2.99` | Remove Ads |
+| `com.shreddedhistory.unlimited_lives` | One-time (Non-consumable) | `$4.99` | Infinite Hearts |
+| `com.shreddedhistory.hints_10` | Consumable | `$1.99` | 10 Hints |
+| `com.shreddedhistory.hearts_5` | Consumable | `$0.99` | Refill Hearts |
+| `com.shreddedhistory.starter_pack` | One-time (Non-consumable) | `$1.99` | Starter Pack (400 coins + 6 hints) |
+| `com.shreddedhistory.coins_600` | Consumable | `$0.99` | 600 Coins |
+| `com.shreddedhistory.coins_2000` | Consumable | `$2.49` | 2,000 Coins |
 
 ---
 
@@ -93,3 +97,14 @@ Create these exact 5 Product IDs in Play Console to activate real-money Android 
    npx cap open android
    ```
    In Android Studio: **Build → Generate Signed Bundle / APK → Android App Bundle (`.aab`)**, upload to Play Console **Closed Testing** track (12+ testers for 14 days for personal developer accounts), then promote to **Production**!
+
+
+---
+
+## What's new in 1.1.0 (release notes)
+```text
+65 new papers: real letters and telegrams, historic photographs, maps, star charts, posters, plans and music.
+New: daily letter, museum rooms, stray pieces, desk mats.
+Winning a level no longer costs a heart.
+New look, smoother dragging, smaller download. Your level is kept.
+```
