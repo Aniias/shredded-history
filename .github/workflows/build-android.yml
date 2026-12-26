@@ -2,7 +2,7 @@ name: Build Android APK & Play Store AAB
 
 on:
   push:
-    branches: [ main ]
+    branches: [ main, 'v*' ]
   workflow_dispatch:
 
 jobs:
@@ -57,7 +57,18 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleDebug bundleRelease --no-daemon
 
+      - name: Keep the files on this run (test branches)
+        if: github.ref != 'refs/heads/main'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ShreddedHistory-${{ github.ref_name }}
+          retention-days: 14
+          path: |
+            android/app/build/outputs/apk/debug/app-debug.apk
+            android/app/build/outputs/bundle/release/app-release.aab
+
       - name: Publish APK & Play Store AAB to GitHub Release (latest-build)
+        if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |

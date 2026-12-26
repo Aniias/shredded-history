@@ -84,6 +84,17 @@ class SoundEngine {
     return buffer;
   }
 
+  /** Silence everything while the app is in the background, then pick up again. */
+  public pauseForBackground(): void {
+    this.ambientAudioEl?.pause();
+    this.ctx?.suspend().catch(() => {});
+  }
+
+  public resumeFromBackground(): void {
+    if (this.audioMode !== 'off') this.ambientAudioEl?.play().catch(() => {});
+    this.ctx?.resume().catch(() => {});
+  }
+
   /** Switch between 'music', 'ambience', or 'off' */
   public setBackgroundAudioMode(
     mode: BackgroundAudioMode,
@@ -286,7 +297,14 @@ class SoundEngine {
    * Falls back seamlessly to Web Audio synthesis if audio playback is unavailable.
    */
   private startEnvironmentAmbience(scene: DocumentCategory): void {
-    const trackUrl = `./audio/ambience/${scene}.ogg`;
+    const file: Partial<Record<DocumentCategory, DocumentCategory>> = {
+      photograph: 'historical',
+      map: 'historical',
+      poster: 'modern-letter',
+      blueprint: 'study-notes',
+      music: 'newspaper',
+    };
+    const trackUrl = `./audio/ambience/${file[scene] ?? scene}.ogg`;
     const targetVolume =
       scene === 'receipt' || scene === 'shopping-list' ? 0.65 : 0.72;
 
@@ -553,6 +571,7 @@ class SoundEngine {
   }
 
   public playPickup(): void {
+    this.hapticLight();
     const ctx = this.ensureContext();
     if (!ctx) return;
     const now = ctx.currentTime;
@@ -570,10 +589,10 @@ class SoundEngine {
     src.connect(filter).connect(gain).connect(ctx.destination);
     src.start(now);
     src.stop(now + 0.09);
-    this.hapticLight();
   }
 
   public playRotate(): void {
+    this.hapticLight();
     const ctx = this.ensureContext();
     if (!ctx) return;
     const now = ctx.currentTime;
@@ -593,10 +612,10 @@ class SoundEngine {
     src.connect(filter).connect(gain).connect(ctx.destination);
     src.start(now);
     src.stop(now + 0.11);
-    this.hapticLight();
   }
 
   public playSnap(comboStep = 0): void {
+    this.hapticMedium();
     const ctx = this.ensureContext();
     if (!ctx) return;
     const now = ctx.currentTime;
@@ -630,11 +649,10 @@ class SoundEngine {
     osc2.start(now);
     osc.stop(now + 0.32);
     osc2.stop(now + 0.32);
-
-    this.hapticMedium();
   }
 
   public playWrong(): void {
+    this.hapticError();
     const ctx = this.ensureContext();
     if (!ctx) return;
     const now = ctx.currentTime;
@@ -651,11 +669,10 @@ class SoundEngine {
     osc.connect(gain).connect(ctx.destination);
     osc.start(now);
     osc.stop(now + 0.22);
-
-    this.hapticError();
   }
 
   public playVictory(): void {
+    this.hapticSuccess();
     const ctx = this.ensureContext();
     if (!ctx) return;
     const now = ctx.currentTime;
@@ -676,8 +693,6 @@ class SoundEngine {
       osc.start(start);
       osc.stop(start + 0.75);
     });
-
-    this.hapticSuccess();
   }
 }
 

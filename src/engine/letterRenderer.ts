@@ -1334,7 +1334,7 @@ function renderClassicArchivalLetter(
   ctx.font = '600 13px "Cinzel", Georgia, serif';
   ctx.textAlign = 'center';
   ctx.fillText(
-    `FOLIO #${String(letter.levelNumber).padStart(3, '0')} • PUBLIC DOMAIN ARCHIVE`,
+    'SHREDDED HISTORY ARCHIVE',
     LETTER_WIDTH / 2,
     LETTER_HEIGHT - 48
   );
@@ -1640,7 +1640,8 @@ export function shredLetterCanvas(
         col,
         row,
         slotIndex,
-        dataUrl: pieceCanvas.toDataURL('image/png'),
+        // WebP keeps the torn edges transparent and is about 8x smaller than PNG here
+        dataUrl: pieceCanvas.toDataURL('image/webp', 0.92),
         width: sw,
         height: sh,
         xFrac: sx / sourceCanvas.width,

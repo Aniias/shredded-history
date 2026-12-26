@@ -5,9 +5,9 @@ This checklist ensures **Shredded History** passes Google Play review cleanly an
 ---
 
 ## 1. Intellectual Property & Copyright (100% Safe)
-- **Historical Texts:** All 12 campaign letters are verified **Public Domain** works (authors deceased > 100 years ago: Leonardo da Vinci, Galileo Galilei, Benjamin Franklin, Queen Elizabeth I, Frederick Douglass, Abraham Lincoln, Ludwig van Beethoven, Jane Austen, Vincent van Gogh, Charles Darwin, Nikola Tesla, Marie Curie).
-- **Audio & Visuals:** All paper textures, wax seals, ornaments, and sound effects (Web Audio API Foley synthesizer) are 100% procedurally generated in code—zero third-party copyrighted stock assets.
-- **Fonts:** Loaded via Google Fonts (OFL open-source licenses: *Cinzel*, *Cormorant Garamond*, *Special Elite*, *Dancing Script*, *Inter*) with system fallbacks.
+- **Historical Texts:** Public domain originals. Shortened, translated or adapted texts say so under each story in the game (`note` in `src/data/newDocs.ts`).
+- **Audio & Visuals:** See `docs/IMAGE_CREDITS.md` and `docs/AUDIO_CREDITS.md`.
+- **Fonts:** Open Font License files bundled in the app. Nothing is loaded from Google Fonts at run time.
 
 ## 2. Google AdMob & Better Ads Policy
 - **Test Ad IDs in Development:** `src/services/monetization.ts` defaults to Google's official Android test ad unit IDs so developer testing never triggers invalid-traffic suspension.
@@ -20,7 +20,7 @@ This checklist ensures **Shredded History** passes Google Play review cleanly an
   And update `com.google.android.gms.ads.APPLICATION_ID` in `android/app/src/main/AndroidManifest.xml`.
 - **No Disruptive Ads:**
   - Zero ads on app launch or Level 1 onboarding.
-  - Interstitials are strictly limited to natural level-completion transitions with a minimum **180-second cooldown**.
+  - Interstitials are strictly limited to natural level-completion transitions with a minimum **150-second cooldown**.
   - Never placed unexpectedly over interactive buttons (prevents accidental-click violations).
 - **Rewarded Ads:** Strictly opt-in, transparently labeled with exact rewards, and granted **only** after the SDK `Rewarded` callback fires.
 - **GDPR / EEA / UK Consent:** Uses Google UMP (`AdMob.requestConsentInfo()`) before initializing personalized ads.
